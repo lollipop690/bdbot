@@ -11,7 +11,7 @@
 | `runtime/` | Production agent setup for the bot (shared context, agents.json, schemas, 6 skills). You own it; the coding agent can read but not edit it. See `runtime/README.md` |
 | `.dockerignore` | Keeps the coding setup, docs, tests and secrets out of the bot image |
 | `docs/` | Requirements, workflow, build checklist, progress log, this guide |
-| `project.json` | Chat context across sessions: decisions, preferences, open items, dated history. Claude reads it at the start of each session and updates it when something changes |
+| `project.json` | Chat context across sessions: decisions, preferences, open items, dated history. Claude reads it at the start of each session and updates it when something changes. Local only: in `.gitignore` |
 
 ## One-time setup (in WSL Ubuntu)
 
@@ -19,7 +19,7 @@
 2. Install Claude Code: `curl -fsSL https://claude.ai/install.sh | bash` (or see https://code.claude.com/docs).
 3. `cd ~/bdbot && claude`, sign in.
 4. Run `/skills` and `/agents` to check the 8 skills and 2 agents are listed.
-5. Commit: `git add CLAUDE.md project.json .claude docs runtime .dockerignore && git commit -m "Add coding and runtime setup"`.
+5. Commit: `git add CLAUDE.md .claude docs runtime .dockerignore && git commit -m "Add coding and runtime setup"`.
 
 ## Each stage
 
