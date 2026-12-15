@@ -97,9 +97,9 @@ bdbot/
 - [x] [You] Install Python 3.11 or later, `python3-venv` and Git in Ubuntu.
 - [x] [You] Install VS Code on Windows with the WSL extension, and install your build agent (for example Claude Code) in Ubuntu.
 - [x] [You] Keep the project in the Ubuntu file system (`~/bdbot`), not under `/mnt/c`, because file access and Docker volumes are much slower there.
-- [ ] [You] Create the bot with @BotFather in Telegram; save the bot token.
-- [ ] [You] Get your own Telegram user ID (for example from @userinfobot); this is the only allowlist entry.
-- [ ] [You] Create an Anthropic API key in the Claude Console and add credit.
+- [x] [You] Create the bot with @BotFather in Telegram; save the bot token.
+- [x] [You] Get your own Telegram user ID (for example from @userinfobot); this is the only allowlist entry.
+- [x] [You] Create an Anthropic API key in the Claude Console and add credit.
 - [ ] [You] Register an app in Microsoft Entra ID with your NTU account: public client, device code flow on, delegated permissions Mail.Send, Mail.Read, offline_access. Save the client ID and tenant ID.
 - [ ] [You] Check whether NTU lets you approve the app yourself. If it shows "admin approval required", ask NTU IT now, because this can take time (FR-ACC-07).
 - [ ] [You] Read NTU IT's acceptable-use rules for sending email from your student account (NFR-COMP-02).
@@ -113,13 +113,13 @@ bdbot/
 - [ ] [Agent] Create every folder and empty file in the layout above.
 - [ ] [Agent] Add `.gitignore` with `.env`, `data/`, `__pycache__/`, `*.pyc`, token cache files.
 - [ ] [Agent] Write `.env.example` with: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `MS_CLIENT_ID`, `MS_TENANT_ID`, `TOKEN_ENCRYPTION_KEY`, `ALLOWLIST_TELEGRAM_IDS`.
-- [ ] [You] Copy `.env.example` to `.env` and fill in the real values. Create `TOKEN_ENCRYPTION_KEY` with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+- [x] [You] Copy `.env.example` to `.env` and fill in the real values. Create `TOKEN_ENCRYPTION_KEY` with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 - [ ] [Agent] Write `config.py` to load `.env` (python-dotenv) and stop with a clear error if a value is missing.
 - [ ] [Agent] Add `requirements.txt`: `python-telegram-bot[job-queue]`, `claude-agent-sdk`, `msal`, `requests`, `python-dotenv`, `cryptography`, `reportlab`, `python-pptx`, `jsonschema`.
 - [ ] [Agent] Add `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `responses`, `freezegun`, `pypdf`, `ruff`), pytest settings in `pyproject.toml`, and empty `tests/fixtures/agents/` and `tests/fixtures/graph/` folders.
 - [ ] [Agent] Write a `Dockerfile` (Python slim base) and `docker-compose.yml` with one `bdbot` service, `restart: unless-stopped`, `env_file: .env`, and volumes for `data/`, `club_materials/` and `runtime/` (read-only, mounted at `/app/runtime`).
 - [ ] [Agent] Set up logging to the console and `data/bdbot.log`; never log secret values.
-- [ ] [Review] Run `docker compose up` and check the log.
+- [x] [Review] Run `docker compose up` and check the log.
 
 **Done when:** `docker compose up` starts the container and the log says "config loaded" (TR-13).
 

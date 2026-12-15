@@ -7,7 +7,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | Stage | Status | Last updated | Open items |
 |---|---|---|---|
 | 0 Accounts and prerequisites | Waiting for Keane | 2026-12-16 | Entra app, NTU approval check and NTU acceptable-use rules on hold (Gmail first) |
-| 1 Project skeleton | Waiting for review | 2026-12-16 | Keane: fill in .env, run docker compose up, check the log |
+| 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
 | 2 Bot layer | Not started | | |
 | 3 Storage | Not started | | |
 | 4 Registration and Outlook | Not started | | |
@@ -38,7 +38,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 
 | ID | Status | Code | Test | Note |
 |---|---|---|---|---|
-| TR-13 | Covered (review pending) | Dockerfile, docker-compose.yml, bot/main.py | tests/test_log_setup.py | arm64 checked in Stage 11 |
+| TR-13 | Covered (reviewed) | Dockerfile, docker-compose.yml, bot/main.py | tests/test_log_setup.py | arm64 checked in Stage 11 |
 | NFR-SEC-01 | Covered | config.py, log_setup.py, .gitignore, .dockerignore | tests/test_config.py, tests/test_log_setup.py | |
 | TR-04 | Covered | config.py (MODEL_MAIN, MODEL_FAST) | tests/test_config.py | |
 | FR-ACC-01 | Partly | config.py (ALLOWLIST_TELEGRAM_IDS) | tests/test_config.py | Handler check in Stage 2 |
@@ -54,3 +54,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 (Date — stage — what was done — what Keane needs to do next.)
 
 - 2026-12-16 — Stage 1 — skeleton, config, logging, Docker; 22 tests pass; code review and requirements check done, fixes applied — Keane fills in .env and runs the [Review] check.
+- 2026-12-16 — Stage 1 — Keane ran docker compose up; log shows "config loaded", no secrets — Stage 1 done; next is Stage 2.
