@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "brief",
+  "type": "object",
+  "properties": {
+    "company": {
+      "type": "string"
+    },
+    "industry": {
+      "type": "string"
+    },
+    "what_they_do": {
+      "type": "string"
+    },
+    "alignment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "portfolio": {
+            "type": "string",
+            "enum": [
+              "Projects",
+              "Podcast",
+              "Hackathons",
+              "Learning workshops"
+            ]
+          },
+          "how": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio",
+          "how"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "key_projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggested_angle": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "club_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Club facts used and their source file"
+    },
+    "placeholders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Club facts that are missing, as [placeholder] text used"
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "company",
+    "industry",
+    "what_they_do",
+    "alignment",
+    "key_projects",
+    "suggested_angle",
+    "sources",
+    "club_sources",
+    "placeholders",
+    "note"
+  ],
+  "additionalProperties": false
+}

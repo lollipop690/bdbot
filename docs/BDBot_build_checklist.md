@@ -1,0 +1,279 @@
+# BDBot v4.1 build checklist
+
+15 Dec 2026 · Follows BDBot_v4_requirements.md (v4.1) and BDBot_v4.1_MVP_workflow.md.
+
+You build and test everything on your laptop first, with Docker Engine inside WSL 2 (no Docker Desktop). The Raspberry Pi is only needed in the last stage, so you can start now without it. Tick each box as you go. Each stage ends with a "Done when" check and the requirements it covers.
+
+## Who owns what
+
+- **[You]**: needs your accounts, secrets, sign-ins, hardware, school approvals, club decisions, or a test on your own phone. The agent cannot do these.
+- **[Agent]**: code, config and tests in the repository. The agent works in `~/bdbot` in WSL.
+- **[Review]**: the agent builds it; you check the result before the next stage starts.
+
+Rules for the agent:
+
+- Give the agent this checklist, BDBot_v4_requirements.md and BDBot_v4.1_MVP_workflow.md.
+- Never give it secret values. It writes `.env.example` only; you fill in `.env`.
+- One stage per session. The agent stops at each [Review] item and waits for you.
+- The agent never sends a real email or runs a paid Claude call without asking you first.
+
+
+## Folder layout
+
+Create this in Stage 1. Each folder matches one layer of the architecture.
+
+```
+bdbot/
+├── bot/                      # Telegram layer
+│   ├── main.py               # starts the bot, registers handlers and commands
+│   ├── allowlist.py          # owner-only check on every update
+│   ├── keyboards.py          # inline button builders
+│   └── handlers/             # start.py, status.py, update_status.py, back.py, cancel.py, callbacks.py
+├── auth/                     # Registration
+│   ├── setup.py              # /setup: MSAL device code flow in Telegram
+│   ├── account.py            # /account: Reconnect, Disconnect
+│   └── token_store.py        # encrypted MSAL token cache
+├── scheduler/                # Background jobs
+│   ├── reply_check.py        # every 15 minutes
+│   └── reminders.py          # daily: 7 days, max 2
+├── orchestrator/
+│   ├── stages.py             # stage enum and allowed moves
+│   └── flow.py               # calls one subagent per step, saves outputs, Back/Cancel/Reopen
+├── agents/                   # code that calls the production agents (Claude Agent SDK)
+│   ├── base.py               # shared runner, loads runtime/ only
+│   ├── prospector.py         # stage 1
+│   ├── researcher.py         # stage 2
+│   ├── matcher.py            # stage 3
+│   ├── contact_finder.py     # stage 5
+│   ├── writer.py             # brief, emails, follow-ups
+│   └── deck_builder.py       # stage 6
+├── tools/
+│   ├── web.py                # WebSearch / WebFetch settings
+│   ├── outlook.py            # send_email, check_replies, get_thread (Microsoft Graph)
+│   ├── files.py              # brief PDF, deck .pptx
+│   └── data.py               # project DB access, search_club_knowledge
+├── storage/
+│   ├── db.py                 # SQLite connection, applies migrations
+│   ├── migrations/           # 001_init.sql, 002_...sql
+│   ├── models.py             # project, stage_output, contact, email, send_log, usage_log
+│   └── vector.py             # Chroma or LanceDB (later)
+├── data/                     # created at run time, never in git
+│   ├── bdbot.db
+│   ├── briefs/<project>/
+│   └── decks/<project>/
+├── club_materials/           # knowledge base files (added later)
+├── templates/
+│   └── club_deck.pptx
+├── scripts/
+│   └── try_agent.py          # real Claude call for one agent (asks first)
+├── tests/
+│   └── fixtures/             # agents/*.json, graph/*.json
+├── runtime/                  # production agent setup (you own; separate from .claude/)
+│   ├── CLAUDE.md             # shared club context, portfolios, tone, rules
+│   ├── agents.json           # per task: skill, tools, model, schema
+│   ├── schemas/              # JSON output format per task
+│   └── .claude/skills/       # prospector, researcher, matcher, contact-finder, writer, deck-builder
+├── docs/                     # requirements, workflow, this checklist, progress.md
+├── .claude/                  # Claude Code skills, review agents, settings
+├── CLAUDE.md                 # rules for the coding agent
+├── config.py                 # reads .env
+├── requirements.txt
+├── requirements-dev.txt      # pytest, pytest-asyncio, responses, freezegun, pypdf, ruff
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example              # names of all secrets, no values
+├── .env                      # real secrets, never in git
+├── .gitignore
+├── .dockerignore             # keeps coding setup, docs, tests, secrets out of the image
+└── README.md
+```
+
+## Stage 0: Accounts and prerequisites (laptop)
+
+- [ ] [You] Install WSL 2 with Ubuntu: `wsl --install -d Ubuntu` in PowerShell (admin), then restart.
+- [ ] [You] In Ubuntu, turn on systemd: add `[boot]` and `systemd=true` to `/etc/wsl.conf`, then run `wsl --shutdown` in PowerShell and reopen Ubuntu.
+- [ ] [You] Install Docker Engine and the Compose plugin in Ubuntu from Docker's apt repository (not the `docker.io` package); run `sudo usermod -aG docker $USER`, then reopen Ubuntu.
+- [ ] [You] Run `sudo systemctl enable --now docker` and check with `docker run hello-world`.
+- [ ] [You] Install Python 3.11 or later, `python3-venv` and Git in Ubuntu.
+- [ ] [You] Install VS Code on Windows with the WSL extension, and install your build agent (for example Claude Code) in Ubuntu.
+- [ ] [You] Keep the project in the Ubuntu file system (`~/bdbot`), not under `/mnt/c`, because file access and Docker volumes are much slower there.
+- [ ] [You] Create the bot with @BotFather in Telegram; save the bot token.
+- [ ] [You] Get your own Telegram user ID (for example from @userinfobot); this is the only allowlist entry.
+- [ ] [You] Create an Anthropic API key in the Claude Console and add credit.
+- [ ] [You] Register an app in Microsoft Entra ID with your NTU account: public client, device code flow on, delegated permissions Mail.Send, Mail.Read, offline_access. Save the client ID and tenant ID.
+- [ ] [You] Check whether NTU lets you approve the app yourself. If it shows "admin approval required", ask NTU IT now, because this can take time (FR-ACC-07).
+- [ ] [You] Read NTU IT's acceptable-use rules for sending email from your student account (NFR-COMP-02).
+
+**Done when:** you have the bot token, your Telegram ID, the Anthropic key, and an Entra app that your NTU account can sign in to.
+
+## Stage 1: Project skeleton
+
+- [ ] [You] Create a private Git repository named `bdbot` and clone it to `~/bdbot` in Ubuntu.
+- [ ] [You] Copy the setup (`CLAUDE.md`, `.claude/`, `runtime/`, `docs/`, `.dockerignore`) into `~/bdbot`, install Claude Code, and commit (see `docs/HOW_TO_USE_THE_AGENT.md`).
+- [ ] [Agent] Create every folder and empty file in the layout above.
+- [ ] [Agent] Add `.gitignore` with `.env`, `data/`, `__pycache__/`, `*.pyc`, token cache files.
+- [ ] [Agent] Write `.env.example` with: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `MS_CLIENT_ID`, `MS_TENANT_ID`, `TOKEN_ENCRYPTION_KEY`, `ALLOWLIST_TELEGRAM_IDS`.
+- [ ] [You] Copy `.env.example` to `.env` and fill in the real values. Create `TOKEN_ENCRYPTION_KEY` with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+- [ ] [Agent] Write `config.py` to load `.env` (python-dotenv) and stop with a clear error if a value is missing.
+- [ ] [Agent] Add `requirements.txt`: `python-telegram-bot[job-queue]`, `claude-agent-sdk`, `msal`, `requests`, `python-dotenv`, `cryptography`, `reportlab`, `python-pptx`, `jsonschema`.
+- [ ] [Agent] Add `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `responses`, `freezegun`, `pypdf`, `ruff`), pytest settings in `pyproject.toml`, and empty `tests/fixtures/agents/` and `tests/fixtures/graph/` folders.
+- [ ] [Agent] Write a `Dockerfile` (Python slim base) and `docker-compose.yml` with one `bdbot` service, `restart: unless-stopped`, `env_file: .env`, and volumes for `data/`, `club_materials/` and `runtime/` (read-only, mounted at `/app/runtime`).
+- [ ] [Agent] Set up logging to the console and `data/bdbot.log`; never log secret values.
+- [ ] [Review] Run `docker compose up` and check the log.
+
+**Done when:** `docker compose up` starts the container and the log says "config loaded" (TR-13).
+
+## Stage 2: Bot layer
+
+- [ ] [Agent] Start the bot with long polling in `bot/main.py`.
+- [ ] [Agent] Add the allowlist check in front of every handler; anyone else gets "access not allowed" and nothing runs (FR-ACC-01, NFR-SEC-02).
+- [ ] [Agent] Register the commands in Telegram: `/setup`, `/account`, `/start`, `/status`, `/update_status`, `/back`, `/cancel` (TR-14).
+- [ ] [Agent] Build the inline button helpers in `keyboards.py`.
+- [ ] [Agent] Add a global error handler that tells you what went wrong and what to do next (NFR-USE-02).
+- [ ] [Agent] Make `/start` show New outreach project and Existing outreach project (placeholders for now).
+- [ ] [Agent] Write unit tests for the allowlist check.
+- [ ] [You] Test `/start` from your account and from a second Telegram account.
+
+**Done when:** your account gets the start menu, and a second Telegram account gets "access not allowed".
+
+## Stage 3: Storage
+
+- [ ] [Agent] Create the SQLite schema in `storage/db.py`: `outreach_project`, `stage_output`, `contact`, `email`, `send_log`, `usage_log`.
+- [ ] [Agent] Store every stage output as a new version; never overwrite (FR-EML-04, data rules).
+- [ ] [Agent] Write helper functions in `tools/data.py`: create project, get project, list projects, save output, latest output, duplicate check by company name.
+- [ ] [Agent] Make `send_log` and `usage_log` insert-only.
+- [ ] [Agent] Write tests for create, version, duplicate check and list.
+- [ ] [Review] Run the tests; create a project from Telegram and see it in `/status`.
+
+**Done when:** the tests pass and `/start → New outreach project` saves a project you can see in `/status` (FR-MENU-02, FR-MENU-06).
+
+## Stage 4: Registration and Outlook
+
+- [ ] [Agent] Write `/setup`: start the MSAL device code flow and send the link and code in Telegram (FR-ACC-04).
+- [ ] [Agent] Wait for sign-in in the background; reply "Outlook connected: <address>" or offer a new code after expiry.
+- [ ] [Agent] Encrypt the MSAL token cache with `TOKEN_ENCRYPTION_KEY` and save it under `data/` (NFR-SEC-03).
+- [ ] [Agent] Show the "NTU admin approval needed" message if Microsoft refuses consent (FR-ACC-07).
+- [ ] [Agent] Write `/account` with Reconnect and Disconnect (FR-ACC-05).
+- [ ] [Agent] Write `tools/outlook.py`: `send_email` (returns the conversation ID), `get_thread`, `check_replies`. Use mocked Graph responses in tests.
+- [ ] [Agent] Handle expired or revoked sign-in: message you with Reconnect; keep drafts (FR-ACC-06, NFR-INT-01).
+- [ ] [You] Run `/setup` and sign in with your NTU account on the Microsoft page.
+- [ ] [You] Send one test email to yourself through the bot, reply to it, and check the bot reads the reply.
+
+**Done when:** `/setup` connects your school Outlook from Telegram and a test email reaches your inbox.
+
+## Stage 5: Orchestrator and flow (sample outputs)
+
+Build the full flow first with fixed sample outputs, like the MVP, so you can test the buttons without spending tokens.
+
+- [ ] [Agent] Define the stages and allowed moves in `orchestrator/stages.py`: draft, s1 to s6, deck ready, cancelled.
+- [ ] [Agent] Wire each stage's buttons (Continue, Approve, Edit, Understand, Refine, Approve & Send, Now/Later).
+- [ ] [Agent] Add the duplicate check on Select and on typed company names, with Proceed anyway / Choose another (FR-DUP-01 to 03).
+- [ ] [Agent] Add Search again with no round limit, leaving out companies already shown (FR-FIND-03 to 05).
+- [ ] [Agent] Add Back to stages 1-4 until the email is sent, reusing saved outputs; clear later outputs when the company or portfolios change (FR-NAV-01 to 03).
+- [ ] [Agent] Add Cancel at every stage and Reopen at the saved stage (FR-NAV-04, 05).
+- [ ] [Agent] Add Existing outreach project: Resume, Reopen, Send follow-up (FR-MENU-04, 05).
+- [ ] [Agent] Add `/update_status` as the only way to set meeting set, meeting done, partnered, declined (FR-STS-01 to 03).
+- [ ] [Agent] Write tests for the stage moves.
+- [ ] [Review] Click through every path in BDBot_v4.1_MVP_workflow.md in Telegram and list anything that differs.
+
+**Done when:** you can click from `/start` to stage 6 and back with sample outputs, and every button in BDBot_v4.1_MVP_workflow.md works.
+
+## Stage 6: Agents (Claude)
+
+Replace the sample outputs one agent at a time. The production agent skills in `runtime/` are written by you, separately from the coding setup. The coding agent writes only the code that runs them, checks their output, saves it and logs tokens.
+
+- [ ] [You] Fill the `[placeholder]` club details in `runtime/CLAUDE.md` and review the six skills, `agents.json` and `schemas/` in `runtime/`.
+- [ ] [Agent] Write `agents/base.py`: shared runner that reads `runtime/agents.json`, loads only `runtime/`, checks output against `runtime/schemas/`, logs usage, and can be faked in tests.
+
+- [ ] [Agent] Prospector: 5-10 companies with reasons, using WebSearch (FR-FIND-01, TR-05).
+- [ ] [Agent] Researcher: company profile with six fields and a source note (FR-RES-01, 02).
+- [ ] [Agent] Matcher: score the 4 portfolios, pre-select the top one, allow several, warn below 50%, answer "Why not X?" (FR-MAT-01 to 06).
+- [ ] [Agent] Writer: one-page brief (FR-BRF-01) and the outreach email, leading with the top portfolio (FR-EML-01, 02, 04).
+- [ ] [Agent] Contact Finder: publicly listed people with source and LinkedIn links; redirectable search; never guess emails (FR-CON-03 to 06).
+- [ ] [Agent] Deck Builder: deck outline, agenda and talking points; edit only named slides (FR-PIT-01, 02).
+- [ ] [Agent] Log model, tokens and duration for every call in `usage_log` (NFR-COST-01, NFR-MAINT-01).
+- [ ] [Agent] On an AI error, show it and keep the project at its stage (NFR-INT-02).
+- [ ] [Review] Read each agent's output for one real company and update its skill in `runtime/`.
+
+**Done when:** a real project runs from stage 1 to stage 6 with Claude outputs.
+
+## Stage 7: Files
+
+- [ ] [Agent] Build the brief PDF with ReportLab; save it in `data/briefs/<project>/` and send it in Telegram (FR-BRF-02, TR-15).
+- [ ] [You] Add your club deck template to `templates/club_deck.pptx`.
+- [ ] [Agent] Build the deck with python-pptx from the template; save it in `data/decks/<project>/` and send it in Telegram (FR-PIT-03).
+- [ ] [Review] Open the PDF and the deck on your phone and laptop.
+
+**Done when:** both files arrive in Telegram and are saved under `data/`.
+
+## Stage 8: Sending, tracking and follow-ups
+
+- [ ] [Agent] Add the recipients step: Change To, Add CC, Clear CC, Find contacts, Continue; check email format (FR-CON-01, 02).
+- [ ] [Agent] Block Approve & Send until Outlook is connected; keep the draft (FR-ACC-04).
+- [ ] [Agent] Send through Outlook, save the conversation ID, write `send_log`, then ask Draft slides now? (FR-EML-06, 07, FR-ACC-03).
+- [ ] [Agent] Show sending-limit errors and keep the email unsent (NFR-INT-03).
+- [ ] [Agent] Scheduler: check each conversation every 15 minutes; message you on every reply, cancelled projects included (FR-TRK-01 to 05).
+- [ ] [Agent] Scheduler: daily reminder draft after 7 days with no reply, max 2 (FR-FUP-01, 02).
+- [ ] [Agent] Send follow-up menu: Reminder, Thank you, Answer a query; Re-draft or back to menu after discard (FR-FUP-03 to 06).
+- [ ] [Agent] Write tests with mocked Graph replies and a shorter test interval.
+- [ ] [You] Send a real email to a second address you own, reply from it, and check the Telegram message.
+
+**Done when:** you send a real email to a test address, reply from that address, and get the reply message in Telegram within 15 minutes.
+
+## Stage 9: Knowledge base (when materials are ready)
+
+- [ ] [You] Put club files in `club_materials/` (portfolio descriptions first).
+- [ ] [You] Choose embeddings (Voyage AI or local). If Voyage, create the key and add it to `.env`.
+- [ ] [Agent] Set up Chroma or LanceDB in `storage/vector.py`.
+- [ ] [Agent] Write a re-index script and `search_club_knowledge(query, portfolio?)`.
+- [ ] [Agent] Load portfolio descriptions from the knowledge base; keep [placeholders] when it is empty (FR-KB-01 to 04).
+- [ ] [Agent] Record the source file for each club fact in drafts (FR-KB-02).
+- [ ] [Review] Check that drafts use correct club facts.
+
+**Done when:** drafts quote club facts with their source file, and the bot still works with an empty folder.
+
+## Stage 10: End-to-end test on the laptop
+
+- [ ] [Agent] Write a test script for the three runs below and the acceptance criteria it can check automatically.
+- [ ] [You] Run case 1: find a new company, search again, pick portfolios, send, get a reply, answer it, `/update_status` → meeting done, thank-you email.
+- [ ] [You] Run case 2: a company already in a project (duplicate warning), Back from stage 5 to stage 3, Cancel, Reopen.
+- [ ] [You] Run the failure cases: stranger message, Outlook not connected, sign-in expired, AI error.
+- [ ] [You] Tick each acceptance criterion in BDBot_v4_requirements.md that you tested.
+- [ ] [Agent] Write a backup and restore script for `data/`.
+- [ ] [You] Back up `data/` once and restore it to check the backup works.
+- [ ] Note: the bot stops when the laptop sleeps or WSL shuts down. This is expected for testing; restart with `docker compose up -d`.
+
+**Done when:** all three runs pass with no manual database fixes.
+
+## Stage 11: Move to the Raspberry Pi (when you have it)
+
+- [ ] [You] Get a Raspberry Pi 4 or 5 (4 GB RAM or more), a power supply, a USB SSD and a case with cooling.
+- [ ] [You] Install 64-bit Raspberry Pi OS; enable SSH; update the system.
+- [ ] [You] Mount the USB SSD and plan to keep `data/` and `club_materials/` on it (NFR-DATA-01).
+- [ ] [You] Install Docker and Docker Compose.
+- [ ] [Agent] Check that the Claude Agent SDK runs on arm64. If it does not, switch the agents to the Anthropic Python SDK (TR-16).
+- [ ] [Agent] Write the Pi setup steps in `README.md` and a daily backup cron job for `data/` (NFR-AVAIL-02).
+- [ ] [You] Clone the repository, copy `.env` securely (not through git), and copy `data/` from WSL (for example `scp -r ~/bdbot/data pi@<pi-address>:~/bdbot/`).
+- [ ] [You] Run `docker compose up -d`; reboot the Pi and check `restart: unless-stopped` brings the bot back (NFR-AVAIL-01).
+- [ ] [You] Set the backup target to a second device.
+- [ ] [You] Stop the WSL copy (`docker compose down`) so only one bot polls Telegram.
+- [ ] [You] Repeat the Stage 10 cases on the Pi.
+
+**Done when:** the bot answers from the Pi after a reboot, with your Outlook still connected.
+
+## Summary
+
+| Stage | You | Agent | Review |
+|---|---|---|---|
+| 0: Accounts and prerequisites (laptop) | 13 | 0 | 0 |
+| 1: Project skeleton | 2 | 7 | 1 |
+| 2: Bot layer | 1 | 7 | 0 |
+| 3: Storage | 0 | 5 | 1 |
+| 4: Registration and Outlook | 2 | 7 | 0 |
+| 5: Orchestrator and flow (sample outputs) | 0 | 9 | 1 |
+| 6: Agents (Claude) | 1 | 8 | 1 |
+| 7: Files | 1 | 2 | 1 |
+| 8: Sending, tracking and follow-ups | 1 | 8 | 0 |
+| 9: Knowledge base (when materials are ready) | 2 | 4 | 1 |
+| 10: End-to-end test on the laptop | 5 | 2 | 0 |
+| 11: Move to the Raspberry Pi (when you have it) | 9 | 2 | 0 |

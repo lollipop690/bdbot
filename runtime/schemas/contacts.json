@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contacts",
+  "type": "object",
+  "properties": {
+    "contacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "linkedin_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "public_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "reason",
+          "source_url",
+          "linkedin_url",
+          "public_email",
+          "email_source_url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "search_summary": {
+      "type": "string",
+      "description": "What was searched, so the user can redirect"
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "contacts",
+    "search_summary",
+    "note"
+  ],
+  "additionalProperties": false
+}

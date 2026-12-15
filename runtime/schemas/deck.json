@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "deck",
+  "type": "object",
+  "properties": {
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "string",
+            "description": "Talking points for this slide"
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "bullets",
+          "notes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agenda": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "item",
+          "minutes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "talking_points": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "changed_slides": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "Slide numbers changed in this version; all slides for a new deck"
+    },
+    "club_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Club facts used and their source file"
+    },
+    "placeholders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Club facts that are missing, as [placeholder] text used"
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "slides",
+    "agenda",
+    "talking_points",
+    "changed_slides",
+    "club_sources",
+    "placeholders",
+    "note"
+  ],
+  "additionalProperties": false
+}

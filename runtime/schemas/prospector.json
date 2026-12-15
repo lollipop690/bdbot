@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "prospector",
+  "type": "object",
+  "properties": {
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "One line"
+          },
+          "fit_reason": {
+            "type": "string",
+            "description": "One line, why it fits the criteria"
+          },
+          "source_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "website",
+          "description",
+          "fit_reason",
+          "source_url"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 10
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "companies",
+    "note"
+  ],
+  "additionalProperties": false
+}

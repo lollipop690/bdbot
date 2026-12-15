@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "email",
+  "type": "object",
+  "properties": {
+    "subject": {
+      "type": "string"
+    },
+    "greeting_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "body": {
+      "type": "string",
+      "description": "Plain text, paragraphs separated by blank lines, ends with the sign-off"
+    },
+    "club_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "file"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Club facts used and their source file"
+    },
+    "placeholders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Club facts that are missing, as [placeholder] text used"
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "subject",
+    "greeting_name",
+    "body",
+    "club_sources",
+    "placeholders",
+    "note"
+  ],
+  "additionalProperties": false
+}

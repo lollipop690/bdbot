@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "matcher",
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "portfolio": {
+            "type": "string",
+            "enum": [
+              "Projects",
+              "Podcast",
+              "Hackathons",
+              "Learning workshops"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reason": {
+            "type": "string",
+            "description": "One line"
+          }
+        },
+        "required": [
+          "portfolio",
+          "score",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "scores",
+    "note"
+  ],
+  "additionalProperties": false
+}

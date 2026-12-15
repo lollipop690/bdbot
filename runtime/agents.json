@@ -1,0 +1,22 @@
+{
+  "_about": "Which skill, tools, model and output format the bot uses for each production task. Owned by Keane. model is a key into config.py: main = MODEL_MAIN (Sonnet), fast = MODEL_FAST (Haiku). schema null = plain text output.",
+  "tasks": {
+    "find_companies":    { "skill": "prospector",     "tools": ["WebSearch", "WebFetch"], "model": "main", "schema": "schemas/prospector.json" },
+    "research_company":  { "skill": "researcher",     "tools": ["WebSearch", "WebFetch"], "model": "main", "schema": "schemas/researcher.json" },
+    "match_portfolios":  { "skill": "matcher",        "tools": [],                        "model": "main", "schema": "schemas/matcher.json" },
+    "ranking_question":  { "skill": "matcher",        "tools": [],                        "model": "fast", "schema": null },
+    "write_brief":       { "skill": "writer",         "tools": [],                        "model": "main", "schema": "schemas/brief.json" },
+    "find_contacts":     { "skill": "contact-finder", "tools": ["WebSearch", "WebFetch"], "model": "main", "schema": "schemas/contacts.json" },
+    "write_outreach":    { "skill": "writer",         "tools": [],                        "model": "main", "schema": "schemas/email.json" },
+    "revise_email":      { "skill": "writer",         "tools": [],                        "model": "main", "schema": "schemas/email.json" },
+    "write_reminder":    { "skill": "writer",         "tools": [],                        "model": "fast", "schema": "schemas/email.json" },
+    "write_thank_you":   { "skill": "writer",         "tools": [],                        "model": "main", "schema": "schemas/email.json" },
+    "write_answer":      { "skill": "writer",         "tools": [],                        "model": "main", "schema": "schemas/email.json" },
+    "build_deck":        { "skill": "deck-builder",   "tools": [],                        "model": "main", "schema": "schemas/deck.json" },
+    "edit_deck":         { "skill": "deck-builder",   "tools": [],                        "model": "main", "schema": "schemas/deck.json" }
+  },
+  "later_tools": {
+    "_about": "Added in build stage 9 when the knowledge base exists.",
+    "search_club_knowledge": ["match_portfolios", "write_brief", "write_outreach", "revise_email", "write_thank_you", "write_answer", "build_deck", "edit_deck"]
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "researcher",
+  "type": "object",
+  "properties": {
+    "company": {
+      "type": "string"
+    },
+    "industry": {
+      "type": "string"
+    },
+    "what_they_do": {
+      "type": "string"
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tech": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "key_projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "student_programmes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "check_these": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Key facts the user should check"
+    },
+    "note": {
+      "type": "string",
+      "description": "Problems or limits, empty if none"
+    }
+  },
+  "required": [
+    "company",
+    "industry",
+    "what_they_do",
+    "products",
+    "tech",
+    "key_projects",
+    "student_programmes",
+    "sources",
+    "check_these",
+    "note"
+  ],
+  "additionalProperties": false
+}

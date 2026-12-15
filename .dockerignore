@@ -1,0 +1,22 @@
+# Coding setup and dev files: never in the bot image
+CLAUDE.md
+project.json
+.claude/
+docs/
+tests/
+scripts/
+.git/
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and run-time data: passed in by env_file and volumes, never baked in
+.env
+data/
+
+# Mounted as volumes instead
+runtime/
+club_materials/
