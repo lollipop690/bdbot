@@ -95,8 +95,8 @@ bdbot/
 - [x] [You] Install Docker Engine and the Compose plugin in Ubuntu from Docker's apt repository (not the `docker.io` package); run `sudo usermod -aG docker $USER`, then reopen Ubuntu.
 - [x] [You] Run `sudo systemctl enable --now docker` and check with `docker run hello-world`.
 - [x] [You] Install Python 3.11 or later, `python3-venv` and Git in Ubuntu.
-- [ ] [You] Install VS Code on Windows with the WSL extension, and install your build agent (for example Claude Code) in Ubuntu.
-- [ ] [You] Keep the project in the Ubuntu file system (`~/bdbot`), not under `/mnt/c`, because file access and Docker volumes are much slower there.
+- [x] [You] Install VS Code on Windows with the WSL extension, and install your build agent (for example Claude Code) in Ubuntu.
+- [x] [You] Keep the project in the Ubuntu file system (`~/bdbot`), not under `/mnt/c`, because file access and Docker volumes are much slower there.
 - [ ] [You] Create the bot with @BotFather in Telegram; save the bot token.
 - [ ] [You] Get your own Telegram user ID (for example from @userinfobot); this is the only allowlist entry.
 - [ ] [You] Create an Anthropic API key in the Claude Console and add credit.
@@ -109,7 +109,7 @@ bdbot/
 ## Stage 1: Project skeleton
 
 - [ ] [You] Create a private Git repository named `bdbot` and clone it to `~/bdbot` in Ubuntu.
-- [ ] [You] Copy the setup (`CLAUDE.md`, `.claude/`, `runtime/`, `docs/`, `.dockerignore`) into `~/bdbot`, install Claude Code, and commit (see `docs/HOW_TO_USE_THE_AGENT.md`).
+- [x] [You] Copy the setup (`CLAUDE.md`, `.claude/`, `runtime/`, `docs/`, `.dockerignore`) into `~/bdbot`, install Claude Code, and commit (see `docs/HOW_TO_USE_THE_AGENT.md`).
 - [ ] [Agent] Create every folder and empty file in the layout above.
 - [ ] [Agent] Add `.gitignore` with `.env`, `data/`, `__pycache__/`, `*.pyc`, token cache files.
 - [ ] [Agent] Write `.env.example` with: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `MS_CLIENT_ID`, `MS_TENANT_ID`, `TOKEN_ENCRYPTION_KEY`, `ALLOWLIST_TELEGRAM_IDS`.
