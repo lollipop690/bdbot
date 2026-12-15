@@ -1,2 +1,22 @@
 # Personal chat context for Claude sessions: local only
 project.json
+
+# Secrets: never in git (NFR-SEC-01)
+.env
+.env.*
+!.env.example
+
+# Run-time data: database, briefs, decks, logs, token cache
+data/
+*token_cache*
+*.token
+*.db
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
