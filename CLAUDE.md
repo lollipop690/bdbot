@@ -79,7 +79,9 @@ docker compose logs -f bdbot
 
 ## Skills in `.claude/skills/`
 
-`build-stage`, `telegram-bot`, `agent-runner`, `outlook-graph`, `storage-sqlite`, `file-outputs`, `testing`, `requirements-check`. Load the matching skill before working in that area.
+`build-stage`, `telegram-bot`, `agent-runner`, `outlook-graph`, `storage-sqlite`, `file-outputs`, `testing`, `requirements-check`, `session-journal`. Load the matching skill before working in that area.
+
+When Keane says the session is ending ("end here for today", "end of session"), run `session-journal`: it writes a learning summary into `Session Summary Learning Journal/` and commits it.
 
 ## Subagents in `.claude/agents/`
 
