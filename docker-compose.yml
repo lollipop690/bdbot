@@ -1,0 +1,11 @@
+services:
+  bdbot:
+    build: .
+    image: bdbot:latest
+    restart: unless-stopped
+    env_file: .env  # secrets come from .env, never the image (NFR-SEC-01)
+    volumes:
+      - ./data:/app/data
+      - ./club_materials:/app/club_materials
+      - ./runtime:/app/runtime:ro  # Keane's production agent setup, read-only
+    stop_grace_period: 10s
