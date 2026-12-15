@@ -25,7 +25,7 @@ If code and requirements disagree, follow the requirements and tell Keane. If a 
 ## How to work
 
 - Build one checklist stage per session. Use the `build-stage` skill (`/build-stage <n>`).
-- Do only `[Agent]` items. Never tick `[You]` items. Stop at every `[Review]` item and tell Keane exactly what to check.
+- Do only `[Agent]` items. Do not do `[You]` items for Keane, but tick one in `docs/BDBot_build_checklist.md` once you have verified it is done on the machine (run a check, e.g. a version command or file check). Never tick a `[You]` item you cannot verify (accounts, sign-ins, approvals, phone tests): ask Keane to confirm, and tick it only after he says it is done. Stop at every `[Review]` item and tell Keane exactly what to check.
 - Before starting a stage, confirm the `[You]` items it depends on are done (ask Keane).
 - Write tests with the code. Run `pytest` before saying a step is done.
 - Commit at the end of each checklist item: `stage <n>: <what>`. Never push without asking.

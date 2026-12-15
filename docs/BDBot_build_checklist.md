@@ -90,11 +90,11 @@ bdbot/
 
 ## Stage 0: Accounts and prerequisites (laptop)
 
-- [ ] [You] Install WSL 2 with Ubuntu: `wsl --install -d Ubuntu` in PowerShell (admin), then restart.
-- [ ] [You] In Ubuntu, turn on systemd: add `[boot]` and `systemd=true` to `/etc/wsl.conf`, then run `wsl --shutdown` in PowerShell and reopen Ubuntu.
-- [ ] [You] Install Docker Engine and the Compose plugin in Ubuntu from Docker's apt repository (not the `docker.io` package); run `sudo usermod -aG docker $USER`, then reopen Ubuntu.
-- [ ] [You] Run `sudo systemctl enable --now docker` and check with `docker run hello-world`.
-- [ ] [You] Install Python 3.11 or later, `python3-venv` and Git in Ubuntu.
+- [x] [You] Install WSL 2 with Ubuntu: `wsl --install -d Ubuntu` in PowerShell (admin), then restart.
+- [x] [You] In Ubuntu, turn on systemd: add `[boot]` and `systemd=true` to `/etc/wsl.conf`, then run `wsl --shutdown` in PowerShell and reopen Ubuntu.
+- [x] [You] Install Docker Engine and the Compose plugin in Ubuntu from Docker's apt repository (not the `docker.io` package); run `sudo usermod -aG docker $USER`, then reopen Ubuntu.
+- [x] [You] Run `sudo systemctl enable --now docker` and check with `docker run hello-world`.
+- [x] [You] Install Python 3.11 or later, `python3-venv` and Git in Ubuntu.
 - [ ] [You] Install VS Code on Windows with the WSL extension, and install your build agent (for example Claude Code) in Ubuntu.
 - [ ] [You] Keep the project in the Ubuntu file system (`~/bdbot`), not under `/mnt/c`, because file access and Docker volumes are much slower there.
 - [ ] [You] Create the bot with @BotFather in Telegram; save the bot token.
