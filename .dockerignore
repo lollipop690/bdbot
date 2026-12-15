@@ -9,13 +9,21 @@ scripts/
 .gitignore
 .venv/
 __pycache__/
+**/__pycache__/
 *.pyc
+**/*.pyc
 .pytest_cache/
 .ruff_cache/
 
 # Secrets and run-time data: passed in by env_file and volumes, never baked in
 .env
+.env.*
+!.env.example
 data/
+**/*token_cache*
+**/*.token
+**/*.db
+**/*.log
 
 # Mounted as volumes instead
 runtime/

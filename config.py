@@ -95,7 +95,10 @@ def _parse_ids(raw: str) -> tuple[int, ...]:
         ) from None
     if not ids:
         raise ConfigError("ALLOWLIST_TELEGRAM_IDS needs at least one Telegram user ID.")
-    return ids
+    if any(i <= 0 for i in ids):
+        # Negative IDs are group chats; only people may be allowlisted (FR-ACC-01).
+        raise ConfigError("ALLOWLIST_TELEGRAM_IDS must be user IDs (more than 0), not group IDs.")
+    return tuple(dict.fromkeys(ids))  # drop duplicates, keep order
 
 
 def _positive_int(name: str, raw: str) -> int:

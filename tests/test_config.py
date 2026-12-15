@@ -85,6 +85,12 @@ def test_bad_allowlist__FR_ACC_01():
         load_config(base_env(ALLOWLIST_TELEGRAM_IDS="111,abc"))
     with pytest.raises(ConfigError, match="at least one"):
         load_config(base_env(ALLOWLIST_TELEGRAM_IDS=" , "))
+    with pytest.raises(ConfigError, match="not group IDs"):
+        load_config(base_env(ALLOWLIST_TELEGRAM_IDS="111,-100222"))
+    assert load_config(base_env(ALLOWLIST_TELEGRAM_IDS="111,222,111")).allowlist_telegram_ids == (
+        111,
+        222,
+    )
 
 
 def test_bad_encryption_key():

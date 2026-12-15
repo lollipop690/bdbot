@@ -2,6 +2,10 @@
 
 Secret values never reach a log line (NFR-SEC-01): every record passes through
 RedactSecrets, which replaces any known secret with "***".
+
+The filter sits on our two handlers, not on loggers, because logger filters do not
+run for records passed up from child loggers. Any handler added later must also get
+RedactSecrets, or it will log secrets.
 """
 
 from __future__ import annotations
