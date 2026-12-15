@@ -110,15 +110,15 @@ bdbot/
 
 - [ ] [You] Create a private Git repository named `bdbot` and clone it to `~/bdbot` in Ubuntu.
 - [x] [You] Copy the setup (`CLAUDE.md`, `.claude/`, `runtime/`, `docs/`, `.dockerignore`) into `~/bdbot`, install Claude Code, and commit (see `docs/HOW_TO_USE_THE_AGENT.md`).
-- [ ] [Agent] Create every folder and empty file in the layout above.
-- [ ] [Agent] Add `.gitignore` with `.env`, `data/`, `__pycache__/`, `*.pyc`, token cache files.
-- [ ] [Agent] Write `.env.example` with: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `MS_CLIENT_ID`, `MS_TENANT_ID`, `TOKEN_ENCRYPTION_KEY`, `ALLOWLIST_TELEGRAM_IDS`.
+- [x] [Agent] Create every folder and empty file in the layout above.
+- [x] [Agent] Add `.gitignore` with `.env`, `data/`, `__pycache__/`, `*.pyc`, token cache files.
+- [x] [Agent] Write `.env.example` with: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `MS_CLIENT_ID`, `MS_TENANT_ID`, `TOKEN_ENCRYPTION_KEY`, `ALLOWLIST_TELEGRAM_IDS`.
 - [x] [You] Copy `.env.example` to `.env` and fill in the real values. Create `TOKEN_ENCRYPTION_KEY` with `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
-- [ ] [Agent] Write `config.py` to load `.env` (python-dotenv) and stop with a clear error if a value is missing.
-- [ ] [Agent] Add `requirements.txt`: `python-telegram-bot[job-queue]`, `claude-agent-sdk`, `msal`, `requests`, `python-dotenv`, `cryptography`, `reportlab`, `python-pptx`, `jsonschema`.
-- [ ] [Agent] Add `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `responses`, `freezegun`, `pypdf`, `ruff`), pytest settings in `pyproject.toml`, and empty `tests/fixtures/agents/` and `tests/fixtures/graph/` folders.
-- [ ] [Agent] Write a `Dockerfile` (Python slim base) and `docker-compose.yml` with one `bdbot` service, `restart: unless-stopped`, `env_file: .env`, and volumes for `data/`, `club_materials/` and `runtime/` (read-only, mounted at `/app/runtime`).
-- [ ] [Agent] Set up logging to the console and `data/bdbot.log`; never log secret values.
+- [x] [Agent] Write `config.py` to load `.env` (python-dotenv) and stop with a clear error if a value is missing.
+- [x] [Agent] Add `requirements.txt`: `python-telegram-bot[job-queue]`, `claude-agent-sdk`, `msal`, `requests`, `python-dotenv`, `cryptography`, `reportlab`, `python-pptx`, `jsonschema`.
+- [x] [Agent] Add `requirements-dev.txt` (`pytest`, `pytest-asyncio`, `responses`, `freezegun`, `pypdf`, `ruff`), pytest settings in `pyproject.toml`, and empty `tests/fixtures/agents/` and `tests/fixtures/graph/` folders.
+- [x] [Agent] Write a `Dockerfile` (Python slim base) and `docker-compose.yml` with one `bdbot` service, `restart: unless-stopped`, `env_file: .env`, and volumes for `data/`, `club_materials/` and `runtime/` (read-only, mounted at `/app/runtime`).
+- [x] [Agent] Set up logging to the console and `data/bdbot.log`; never log secret values.
 - [x] [Review] Run `docker compose up` and check the log.
 
 **Done when:** `docker compose up` starts the container and the log says "config loaded" (TR-13).
