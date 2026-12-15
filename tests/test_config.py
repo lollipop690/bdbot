@@ -1,0 +1,126 @@
+import pytest
+from cryptography.fernet import Fernet
+
+from config import Config, ConfigError, load_config
+
+KEY = Fernet.generate_key().decode()
+
+
+def base_env(**changes: str) -> dict[str, str]:
+    env = {
+        "TELEGRAM_BOT_TOKEN": "123:fake-telegram-token",
+        "ANTHROPIC_API_KEY": "sk-fake-anthropic",
+        "TOKEN_ENCRYPTION_KEY": KEY,
+        "ALLOWLIST_TELEGRAM_IDS": "111, 222",
+        "MAIL_PROVIDER": "gmail",
+        "GMAIL_CLIENT_ID": "fake-id.apps.googleusercontent.com",
+        "GMAIL_CLIENT_SECRET": "fake-gmail-secret",
+    }
+    env.update(changes)
+    return env
+
+
+def test_loads_full_config__NFR_SEC_01():
+    cfg = load_config(base_env())
+    assert cfg.telegram_bot_token == "123:fake-telegram-token"
+    assert cfg.allowlist_telegram_ids == (111, 222)
+    assert cfg.owner_chat_id == 111
+    assert cfg.mail_provider == "gmail"
+    assert cfg.ms_client_id is None
+
+
+def test_defaults_for_optional_settings__TR_04():
+    cfg = load_config(base_env())
+    assert cfg.model_provider == "claude"
+    assert cfg.model_main == "claude-sonnet-5-5"
+    assert cfg.model_fast == "claude-haiku-5-5"
+    assert cfg.agent_max_turns == 20
+    assert cfg.reply_check_seconds == 900
+    assert cfg.log_level == "INFO"
+
+
+def test_optional_settings_override_defaults():
+    cfg = load_config(
+        base_env(MODEL_MAIN="m1", MODEL_FAST="m2", AGENT_MAX_TURNS="5", REPLY_CHECK_SECONDS="60",
+                 LOG_LEVEL="debug")
+    )
+    assert (cfg.model_main, cfg.model_fast) == ("m1", "m2")
+    assert (cfg.agent_max_turns, cfg.reply_check_seconds) == (5, 60)
+    assert cfg.log_level == "DEBUG"
+
+
+def test_lists_every_missing_value_without_printing_secrets():
+    env = base_env(TELEGRAM_BOT_TOKEN="", ANTHROPIC_API_KEY="  ")
+    with pytest.raises(ConfigError) as err:
+        load_config(env)
+    msg = str(err.value)
+    assert "TELEGRAM_BOT_TOKEN" in msg and "ANTHROPIC_API_KEY" in msg
+    assert "Copy .env.example to .env" in msg
+    assert "fake-gmail-secret" not in msg
+
+
+def test_gmail_needs_gmail_settings():
+    env = base_env()
+    del env["GMAIL_CLIENT_SECRET"]
+    with pytest.raises(ConfigError, match="GMAIL_CLIENT_SECRET"):
+        load_config(env)
+
+
+def test_outlook_needs_ms_settings_not_gmail():
+    env = base_env(MAIL_PROVIDER="outlook")
+    del env["GMAIL_CLIENT_ID"], env["GMAIL_CLIENT_SECRET"]
+    with pytest.raises(ConfigError, match="MS_CLIENT_ID, MS_TENANT_ID"):
+        load_config(env)
+    cfg = load_config({**env, "MS_CLIENT_ID": "cid", "MS_TENANT_ID": "tid"})
+    assert cfg.mail_provider == "outlook"
+
+
+def test_unknown_mail_provider():
+    with pytest.raises(ConfigError, match="MAIL_PROVIDER must be one of"):
+        load_config(base_env(MAIL_PROVIDER="yahoo"))
+
+
+def test_bad_allowlist__FR_ACC_01():
+    with pytest.raises(ConfigError, match="numbers"):
+        load_config(base_env(ALLOWLIST_TELEGRAM_IDS="111,abc"))
+    with pytest.raises(ConfigError, match="at least one"):
+        load_config(base_env(ALLOWLIST_TELEGRAM_IDS=" , "))
+
+
+def test_bad_encryption_key():
+    with pytest.raises(ConfigError, match="TOKEN_ENCRYPTION_KEY is not a valid key"):
+        load_config(base_env(TOKEN_ENCRYPTION_KEY="not-a-key"))
+
+
+@pytest.mark.parametrize(
+    "name, value, match",
+    [
+        ("AGENT_MAX_TURNS", "ten", "whole number"),
+        ("REPLY_CHECK_SECONDS", "0", "more than 0"),
+        ("MODEL_PROVIDER", "other", "MODEL_PROVIDER must be one of"),
+        ("LOG_LEVEL", "LOUD", "LOG_LEVEL must be one of"),
+    ],
+)
+def test_bad_optional_values(name, value, match):
+    with pytest.raises(ConfigError, match=match):
+        load_config(base_env(**{name: value}))
+
+
+def test_repr_hides_secrets__NFR_SEC_01():
+    cfg = load_config(base_env())
+    text = repr(cfg)
+    for secret in cfg.secret_values():
+        assert secret not in text
+
+
+def test_reads_env_file(tmp_path, monkeypatch):
+    for name in base_env():
+        # setenv first so monkeypatch removes what load_dotenv adds after the test
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
+    lines = [f"{k}={v}" for k, v in base_env().items()]
+    env_file = tmp_path / ".env"
+    env_file.write_text("\n".join(lines))
+    cfg = load_config(env_file=env_file)
+    assert isinstance(cfg, Config)
+    assert cfg.owner_chat_id == 111
