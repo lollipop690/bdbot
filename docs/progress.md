@@ -11,7 +11,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main (not pushed). Reconnect notice is wired in Stages 5/8 |
-| 5 Orchestrator and flow | Waiting for review | 2026-12-16 | Built on branch stage-5 with sample outputs; Keane clicks through every workflow path in Telegram |
+| 5 Orchestrator and flow | Waiting for review | 2026-12-16 | Built on branch stage-5 with sample outputs, plus Documents (FR-MENU-07); Keane clicks through every workflow path in Telegram |
 | 6 Agents (Claude) | Not started | | |
 | 7 Files | Not started | | |
 | 8 Sending, tracking and follow-ups | Not started | | |
@@ -60,6 +60,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 5 — stages and allowed moves (orchestrator/stages.py), migration 003, flow data helpers — ee0d7fc
 - stage 5 — stage buttons, duplicate check, Search again, Back, Cancel/Reopen, Existing project, /update_status, follow-ups, tests (one commit: the items share one dispatcher) — df4e9bf
 - stage 5 — review fixes — e94138e
+- stage 5 — Documents on an opened project (FR-MENU-07, Keane's request) — 5bf0c53
 
 ## Requirement coverage
 
@@ -90,6 +91,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-FIND-02..05 | Covered (sample results) | orchestrator/company.py, agents/samples.py | tests/orchestrator/test_company.py | Shown companies filtered in code; real search in Stage 6 |
 | FR-NAV-01..05 | Covered | orchestrator/stages.py, projects.py, outreach.py, company.py | tests/orchestrator/test_navigation.py, test_stages.py | Company change also clears the portfolio selection |
 | FR-MENU-03..05 | Covered | orchestrator/company.py, projects.py | tests/orchestrator/test_navigation.py, tests/bot/test_projects_flow.py | |
+| FR-MENU-07 | Covered (text documents) | orchestrator/documents.py, tools/data.py document_counts, list_emails, send_record | tests/orchestrator/test_documents.py | Added by Keane 2026-12-16; files join it in Stage 7 |
 | FR-STS-01..03, NFR-SEC-04 | Covered | orchestrator/projects.py, tools/data.py set_status, status_log (003) | tests/orchestrator/test_sending.py, tests/tools/test_flow_data.py | FR-STS-03 on reply arrival: Stage 8 |
 | FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Flow covered (sample outputs) | orchestrator/outreach.py, agents/samples.py | tests/orchestrator/test_outreach.py | Real agents Stage 6; PDF and .pptx Stage 7 |
 | FR-CON-01..04, 06 | Covered (sample contacts) | orchestrator/outreach.py | tests/orchestrator/test_outreach.py | Brought forward from Stage 8 (Keane). FR-CON-05 Add contact button not built yet (data.add_contact is) |
@@ -124,6 +126,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - Stage 5: email drafts live in the email table only (versions per kind, based_on JSON says what each was made from); stage_output has no email_draft rows.
 - Stage 5 (Keane): Approve & Send really sends through Gmail (GMAIL_TEST_RECIPIENTS guard applies), and the recipients step and follow-up menu came forward from Stage 8. Stage 8 still adds the 15-minute reply check, reply notices, the 7-day reminder job (with Skip, not Discard), "Answer from the latest reply", and the reply-check Reconnect.
 - Stage 5: FR-CON-05 Add contact (name, role, email, LinkedIn) button is not built; Change To covers typing an address. Add it in Stage 6 with the Contact Finder.
+- Stage 7 (Keane, 2026-12-16): FR-PIT-06 meeting notes PDF (agenda, talking points, what each slide covers), separate from the .pptx, with a Meeting notes PDF button at stage 6 and under Documents; also add the brief PDF and .pptx to Documents (FR-MENU-07). Checklist items added.
 - Stage 5: sends save their record after Gmail accepts; if saving fails twice the bot says "sent but not saved, do not send again" (logged with the message ID).
 - SQLite calls run on the event loop (fast at this size). Use asyncio.to_thread for heavy reads in the reply check (Stage 8).
 - Old buttons: Stage 2 menu buttons work from any old /start message. When real flows arrive, reject a press if the project is no longer at that stage ("This step is closed.").
