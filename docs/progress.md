@@ -11,7 +11,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main (not pushed). Reconnect notice is wired in Stages 5/8 |
-| 5 Orchestrator and flow | Not started | | |
+| 5 Orchestrator and flow | Waiting for review | 2026-12-16 | Built on branch stage-5 with sample outputs; Keane clicks through every workflow path in Telegram |
 | 6 Agents (Claude) | Not started | | |
 | 7 Files | Not started | | |
 | 8 Sending, tracking and follow-ups | Not started | | |
@@ -57,6 +57,9 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 4 — scripts/try_mail.py — 84b1ec7
 - stage 4 — extra tests and review fixes — ecbb314, 5edb397
 - stage 4 — try_mail.py reply (answer their latest message in its thread) — cf9f73d
+- stage 5 — stages and allowed moves (orchestrator/stages.py), migration 003, flow data helpers — ee0d7fc
+- stage 5 — stage buttons, duplicate check, Search again, Back, Cancel/Reopen, Existing project, /update_status, follow-ups, tests (one commit: the items share one dispatcher) — df4e9bf
+- stage 5 — review fixes — e94138e
 
 ## Requirement coverage
 
@@ -82,7 +85,16 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-GML-01 | Covered (live-tested) | auth/mailbox.py connect, tools/gmail.py verify_login, bot/handlers/account.py | tests/auth/test_mailbox.py, tests/bot/test_account.py, tests/tools/test_gmail.py | |
 | FR-GML-02 | Covered | bot/handlers/account.py REJECTED | tests/bot/test_account.py, tests/auth/test_mailbox.py | |
 | FR-GML-03 | Covered | /account, auth/mailbox.py disconnect | tests/bot/test_account.py | |
-| FR-GML-04 | Helper done | auth/mailbox.py login_rejected, LoginRejected; send_reconnect_notice | tests/auth/test_mailbox.py, tests/bot/test_account.py | Called from the send step (Stage 5/8) and reply job (Stage 8) |
+| FR-GML-04 | Covered on send | auth/mailbox.py, orchestrator/sending.py | tests/orchestrator/test_sending.py | Reply-check side in Stage 8 |
+| FR-DUP-01..03 | Covered | orchestrator/company.py, tools/data.py | tests/orchestrator/test_company.py | Warning on Select and typed names; Proceed anyway flags and links |
+| FR-FIND-02..05 | Covered (sample results) | orchestrator/company.py, agents/samples.py | tests/orchestrator/test_company.py | Shown companies filtered in code; real search in Stage 6 |
+| FR-NAV-01..05 | Covered | orchestrator/stages.py, projects.py, outreach.py, company.py | tests/orchestrator/test_navigation.py, test_stages.py | Company change also clears the portfolio selection |
+| FR-MENU-03..05 | Covered | orchestrator/company.py, projects.py | tests/orchestrator/test_navigation.py, tests/bot/test_projects_flow.py | |
+| FR-STS-01..03, NFR-SEC-04 | Covered | orchestrator/projects.py, tools/data.py set_status, status_log (003) | tests/orchestrator/test_sending.py, tests/tools/test_flow_data.py | FR-STS-03 on reply arrival: Stage 8 |
+| FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Flow covered (sample outputs) | orchestrator/outreach.py, agents/samples.py | tests/orchestrator/test_outreach.py | Real agents Stage 6; PDF and .pptx Stage 7 |
+| FR-CON-01..04, 06 | Covered (sample contacts) | orchestrator/outreach.py | tests/orchestrator/test_outreach.py | Brought forward from Stage 8 (Keane). FR-CON-05 Add contact button not built yet (data.add_contact is) |
+| FR-EML-01..07, FR-ACC-03 | Covered (sample drafts, real Gmail send) | orchestrator/outreach.py, sending.py, tools/data.py record_sent | tests/orchestrator/test_outreach.py, test_sending.py | Reply tracking itself is Stage 8 |
+| FR-FUP-02..06, FR-GML-08, FR-TRK-03 (on send) | Covered (sample drafts, real send) | orchestrator/sending.py | tests/orchestrator/test_sending.py | Brought forward (Keane). Answer from the latest reply: Stage 8 |
 | FR-GML-05 | Covered | tools/mail.py check_recipients (in backend and mailbox.send), config | tests/tools/test_gmail.py, tests/tools/test_mail.py, tests/test_config.py | Telegram message naming the address comes with Approve & Send |
 | FR-GML-06 | Mail layer covered | tools/gmail.py, tools/data.py add_thread, record_seen | tests/tools/test_gmail.py, tests/tools/test_threads.py | Saving the thread on send and the notice: Stage 5/8 |
 | FR-GML-07 | Mail layer covered | tools/mail.py watch_rules, tools/gmail.py check_replies, data.unlink_thread | tests/tools/test_gmail.py, tests/tools/test_threads.py | Notice and Not related button: Stage 8 |
@@ -108,7 +120,11 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - Project owner kept (Keane, 2026-12-16): recorded from Telegram, ready for more users later. storage-sqlite skill now matches the schema.
 - FR-NAV-03 (Keane, 2026-12-16): a new company is the only case where saved work is deleted. set_company already deletes later outputs, unsent drafts and contacts and clears To/CC. A portfolio change keeps old versions. Stage 7: also delete the project's brief and deck files on a company change. Rule updated in the requirements, workflow, checklist, CLAUDE.md and the storage-sqlite and file-outputs skills.
 - Project names are capped at 100 characters (Keane approved 2026-12-16; not in the requirements yet).
-- Stage 5: portfolios (1-4) and contact helpers are not written yet; validate the 1-4 rule and linkedin.com/in links (also checked in SQL) in the setters. Email drafts: decide whether versions live in the email table, stage_output (email_draft) or both.
+- Stage 5 (2026-12-16): outputs are fixed samples from agents/samples.py, shaped like runtime/schemas; Stage 6 puts the real agents in bot_data["agents"] (bot/main.py) with the same async methods. A company whose name contains "low" shows the "No suitable portfolio" path.
+- Stage 5: email drafts live in the email table only (versions per kind, based_on JSON says what each was made from); stage_output has no email_draft rows.
+- Stage 5 (Keane): Approve & Send really sends through Gmail (GMAIL_TEST_RECIPIENTS guard applies), and the recipients step and follow-up menu came forward from Stage 8. Stage 8 still adds the 15-minute reply check, reply notices, the 7-day reminder job (with Skip, not Discard), "Answer from the latest reply", and the reply-check Reconnect.
+- Stage 5: FR-CON-05 Add contact (name, role, email, LinkedIn) button is not built; Change To covers typing an address. Add it in Stage 6 with the Contact Finder.
+- Stage 5: sends save their record after Gmail accepts; if saving fails twice the bot says "sent but not saved, do not send again" (logged with the message ID).
 - SQLite calls run on the event loop (fast at this size). Use asyncio.to_thread for heavy reads in the reply check (Stage 8).
 - Old buttons: Stage 2 menu buttons work from any old /start message. When real flows arrive, reject a press if the project is no longer at that stage ("This step is closed.").
 - Bot listens only to messages and button presses (allowed_updates); add types here if a later stage needs them.
@@ -125,3 +141,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 3 — Keane's review passed (project created from Telegram, shown in /status); checklist ticked; stage-3 merged into main — next is Stage 4 (needs the Google Cloud setup for Gmail first).
 - 2026-12-16 — Stage 4 — Gmail requirements and checklist approved; mail layer, Gmail SMTP + IMAP backend, migration 002, /setup, /account, guard, rejected-login pause, try_mail.py; 232 tests pass; code review and requirements check done, fixes applied — Keane fills .env, runs /setup and try_mail.py.
 - 2026-12-16 — Stage 4 — Keane turned on 2-Step Verification, set the app password, and ran the live tests (send, check, reply across threads); all Stage 4 items ticked; stage-4 merged into main — next is Stage 5, in a fresh session.
+- 2026-12-16 — Stage 5 — stage moves, all workflow buttons with sample outputs, real Gmail send, follow-ups, Back/Cancel/Reopen, Existing, /update_status; 355 tests pass; code review and requirements check done, fixes applied — Keane clicks through every path in Telegram ([Review]).
