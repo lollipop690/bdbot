@@ -249,3 +249,29 @@ def test_all_mail_found_by_flag_in_other_language():
     b = backend(box)
     first = b.send_email(first_email())
     assert first.thread_id is not None
+
+
+def test_reading_never_marks_mail_read__TR_17(box):
+    """All Mail is opened read-only and bodies are fetched with BODY.PEEK."""
+    b = backend(box)
+    first = b.send_email(first_email())
+    box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    seen = {}
+    real_imap = box.imap
+
+    def spy(*args, **kw):
+        imap = real_imap(*args, **kw)
+        real_select = imap.select
+
+        def select(name, readonly=False):
+            seen["readonly"] = readonly
+            return real_select(name, readonly=readonly)
+
+        imap.select = select
+        return imap
+
+    b._imap_factory = spy
+    b.check_replies(_watch(first))
+    b.get_thread(first.thread_id)
+    assert seen["readonly"] is True
+    assert not box.flagged_seen  # the fake fails any FETCH without BODY.PEEK

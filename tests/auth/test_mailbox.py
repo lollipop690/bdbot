@@ -82,7 +82,7 @@ async def test_connect_unreachable_keeps_state(conn, box):
     assert data.get_mailbox(conn).state == "connected"
 
 
-async def test_sending_blocked_until_setup__FR_GML_01(conn, box):
+async def test_sending_blocked_until_setup__FR_GML_01__NFR_INT_01(conn, box):
     with pytest.raises(mailbox.MailboxNotReady):
         await mailbox.send(conn, make_cfg(), EMAIL, factory(box))
     assert box.messages == []
@@ -110,7 +110,7 @@ async def test_send_ok(conn, box):
     assert sent.thread_id
 
 
-async def test_rejected_during_send_pauses_and_notifies_once__FR_GML_04(conn, box):
+async def test_rejected_during_send_pauses_and_notifies_once__FR_GML_04__NFR_INT_01(conn, box):
     cfg = make_cfg()
     await mailbox.connect(conn, cfg, factory(box))
     box.password = "changed-in-google"  # the app password was deleted
