@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -82,6 +82,7 @@ class ChatState:
     project_id: int | None
     awaiting: str | None
     updated_at: str
+    pending: dict = field(default_factory=dict)  # a choice waiting for a button or text
 
 
 @dataclass(frozen=True)
@@ -91,3 +92,65 @@ class Mailbox:
     state: str  # connected, disconnected, rejected
     checked_at: str
     notified: bool
+
+
+@dataclass(frozen=True)
+class Email:
+    id: int
+    project_id: int
+    kind: str  # outreach, reminder, thank_you, answer
+    version: int
+    to: list[str]
+    cc: list[str]
+    subject: str
+    body: str
+    status: str  # draft, sent, discarded
+    mail_message_id: str | None
+    conversation_id: str | None  # mail thread ID
+    based_on: dict
+    created_at: str
+    sent_at: str | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Email:
+        return cls(
+            id=row["id"],
+            project_id=row["project_id"],
+            kind=row["kind"],
+            version=row["version"],
+            to=json.loads(row["to_json"]),
+            cc=json.loads(row["cc_json"]),
+            subject=row["subject"],
+            body=row["body"],
+            status=row["status"],
+            mail_message_id=row["mail_message_id"],
+            conversation_id=row["conversation_id"],
+            based_on=json.loads(row["based_on"] or "{}"),
+            created_at=row["created_at"],
+            sent_at=row["sent_at"],
+        )
+
+
+@dataclass(frozen=True)
+class Contact:
+    id: int
+    project_id: int
+    name: str
+    role: str | None
+    email: str | None  # only if published (FR-CON-06)
+    linkedin_url: str | None
+    source_url: str
+    created_at: str
+
+
+@dataclass(frozen=True)
+class SendRecord:
+    """One send_log row with the sender's name (FR-ACC-03)."""
+
+    email_id: int
+    sent_by: int
+    sent_by_name: str
+    to: list[str]
+    cc: list[str]
+    subject: str
+    sent_at: str

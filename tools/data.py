@@ -13,12 +13,32 @@ from collections.abc import Iterable
 from typing import Any
 
 from storage.db import now_utc
-from storage.models import ChatState, Mailbox, Project, StageOutput
+from storage.models import (
+    ChatState,
+    Contact,
+    Email,
+    Mailbox,
+    Project,
+    SendRecord,
+    StageOutput,
+)
 
 # Stage output types (Data requirements: stage_output).
 OUTPUT_KINDS = ("search_round", "profile", "ranking", "brief", "email_draft", "deck")
 
 MAX_PROJECT_NAME = 100  # keeps replies and /status lines short
+MAX_COMPANY_NAME = 100
+
+# The 4 club portfolios (FR-MAT-01).
+PORTFOLIOS = ("Projects", "Podcast", "Hackathons", "Learning workshops")
+STATUSES = ("none", "meeting_set", "meeting_done", "partnered", "declined")
+EMAIL_KINDS = ("outreach", "reminder", "thank_you", "answer")
+MAX_REMINDERS = 2  # FR-FUP-02
+
+# FR-CON-02: a plain address check (one @, a dot in the domain, no spaces or separators).
+_EMAIL = re.compile(r"^[^@\s,;<>\"]+@[^@\s,;<>\"]+\.[A-Za-z]{2,}$")
+# FR-CON-05: only profile links under linkedin.com/in are kept.
+_LINKEDIN = re.compile(r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[^/?#\s]+/?$", re.IGNORECASE)
 
 # Words dropped from the end of a company name before comparing (FR-DUP-01).
 COMPANY_SUFFIXES = frozenset(
@@ -290,19 +310,30 @@ def get_chat_state(conn: sqlite3.Connection, chat_id: int) -> ChatState | None:
     row = conn.execute("SELECT * FROM chat_state WHERE chat_id = ?", (chat_id,)).fetchone()
     if row is None:
         return None
-    return ChatState(row["chat_id"], row["project_id"], row["awaiting"], row["updated_at"])
+    return ChatState(
+        row["chat_id"],
+        row["project_id"],
+        row["awaiting"],
+        row["updated_at"],
+        json.loads(row["pending"] or "{}"),
+    )
 
 
 def set_chat_state(
-    conn: sqlite3.Connection, chat_id: int, project_id: int | None, awaiting: str | None
+    conn: sqlite3.Connection,
+    chat_id: int,
+    project_id: int | None,
+    awaiting: str | None,
+    pending: dict | None = None,
 ) -> None:
+    """Save the open project, the awaited text and any pending choice (None clears it)."""
     with conn:
         conn.execute(
-            "INSERT INTO chat_state (chat_id, project_id, awaiting, updated_at) "
-            "VALUES (?, ?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET "
+            "INSERT INTO chat_state (chat_id, project_id, awaiting, updated_at, pending) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET "
             "project_id = excluded.project_id, awaiting = excluded.awaiting, "
-            "updated_at = excluded.updated_at",
-            (chat_id, project_id, awaiting, now_utc()),
+            "updated_at = excluded.updated_at, pending = excluded.pending",
+            (chat_id, project_id, awaiting, now_utc(), json.dumps(pending) if pending else None),
         )
 
 
@@ -436,3 +467,394 @@ def set_mailbox(
     if mailbox is None:
         raise RuntimeError("mailbox state was not saved")
     return mailbox
+
+
+# --- Stage moves, Cancel and Reopen (FR-NAV-04, FR-NAV-05) ---
+
+
+def set_stage(conn: sqlite3.Connection, project_id: int, stage: str) -> Project:
+    """Move the project to `stage` (the orchestrator checks the move is allowed)."""
+    with conn:
+        conn.execute(
+            "UPDATE outreach_project SET stage = ?, updated_at = ? WHERE id = ?",
+            (stage, now_utc(), project_id),
+        )
+    return _must_get(conn, project_id)
+
+
+def cancel_project(conn: sqlite3.Connection, project_id: int) -> Project:
+    """Cancel and remember the stage (FR-NAV-04). The project is kept and still counts
+    in the duplicate check. Cancelling twice keeps the first saved stage."""
+    with conn:
+        conn.execute(
+            "UPDATE outreach_project SET cancelled_at_stage = stage, stage = 'cancelled', "
+            "updated_at = ? WHERE id = ? AND stage != 'cancelled'",
+            (now_utc(), project_id),
+        )
+    return _must_get(conn, project_id)
+
+
+def reopen_project(conn: sqlite3.Connection, project_id: int) -> Project:
+    """Back to the stage it was cancelled at, with its saved outputs (FR-NAV-05)."""
+    with conn:
+        conn.execute(
+            "UPDATE outreach_project SET stage = COALESCE(cancelled_at_stage, 'draft'), "
+            "cancelled_at_stage = NULL, updated_at = ? WHERE id = ? AND stage = 'cancelled'",
+            (now_utc(), project_id),
+        )
+    return _must_get(conn, project_id)
+
+
+# --- Portfolios and recipients (FR-MAT-03, FR-CON-01, FR-CON-02) ---
+
+
+def set_portfolios(conn: sqlite3.Connection, project_id: int, portfolios: list[str]) -> Project:
+    """Save the selected portfolios (0-4 while editing; Approve needs at least one)."""
+    chosen = list(dict.fromkeys(portfolios))
+    unknown = [p for p in chosen if p not in PORTFOLIOS]
+    if unknown:
+        raise ValueError(f"unknown portfolio: {unknown}")
+    with conn:
+        conn.execute(
+            "UPDATE outreach_project SET portfolios = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(chosen), now_utc(), project_id),
+        )
+    return _must_get(conn, project_id)
+
+
+def is_email(address: str) -> bool:
+    """FR-CON-02: True for something in email format."""
+    return bool(_EMAIL.match(address.strip()))
+
+
+def split_addresses(text: str) -> list[str]:
+    """Addresses typed by the user, separated by commas, semicolons or spaces."""
+    return [a for a in re.split(r"[\s,;]+", text.strip()) if a]
+
+
+def set_recipients(
+    conn: sqlite3.Connection, project_id: int, to: list[str], cc: list[str]
+) -> Project:
+    """Save To and CC. Raises ValueError if any address is not in email format."""
+    to = list(dict.fromkeys(a.strip() for a in to))
+    cc = [a for a in dict.fromkeys(a.strip() for a in cc) if a.lower() not in
+          {t.lower() for t in to}]
+    bad = [a for a in [*to, *cc] if not is_email(a)]
+    if bad:
+        raise ValueError(f"not an email address: {bad}")
+    with conn:
+        conn.execute(
+            "UPDATE outreach_project SET to_json = ?, cc_json = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(to), json.dumps(cc), now_utc(), project_id),
+        )
+    return _must_get(conn, project_id)
+
+
+# --- Contacts: public sources only (FR-CON-03 to 06, NFR-PRIV-01) ---
+
+
+def clean_linkedin(url: str | None) -> str | None:
+    """FR-CON-05: keep a link only if it is a profile under linkedin.com/in."""
+    if not url:
+        return None
+    url = url.strip()
+    return url if _LINKEDIN.match(url) else None
+
+
+def _contact(row: sqlite3.Row) -> Contact:
+    return Contact(
+        row["id"],
+        row["project_id"],
+        row["name"],
+        row["role"],
+        row["email"],
+        row["linkedin_url"],
+        row["source_url"],
+        row["created_at"],
+    )
+
+
+def add_contact(
+    conn: sqlite3.Connection,
+    project_id: int,
+    name: str,
+    role: str | None,
+    email: str | None,
+    linkedin_url: str | None,
+    source_url: str,
+) -> Contact:
+    """Save a publicly listed contact. The same name and source is saved once.
+
+    `email` is kept only if it is in email format (it must be a published address:
+    FR-CON-06); LinkedIn links outside linkedin.com/in are dropped (FR-CON-05).
+    """
+    name = " ".join(name.split())
+    if not name or not source_url.strip():
+        raise ValueError("a contact needs a name and a source link")
+    email = email.strip() if email and is_email(email) else None
+    row = conn.execute(
+        "SELECT * FROM contact WHERE project_id = ? AND name = ? AND source_url = ?",
+        (project_id, name, source_url.strip()),
+    ).fetchone()
+    if row is not None:
+        return _contact(row)
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO contact (project_id, name, role, email, linkedin_url, source_url, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (project_id, name, role, email, clean_linkedin(linkedin_url), source_url.strip(),
+             now_utc()),
+        )
+    return _contact(conn.execute("SELECT * FROM contact WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+def list_contacts(conn: sqlite3.Connection, project_id: int) -> list[Contact]:
+    rows = conn.execute(
+        "SELECT * FROM contact WHERE project_id = ? ORDER BY id", (project_id,)
+    ).fetchall()
+    return [_contact(r) for r in rows]
+
+
+def get_contact(conn: sqlite3.Connection, contact_id: int) -> Contact | None:
+    row = conn.execute("SELECT * FROM contact WHERE id = ?", (contact_id,)).fetchone()
+    return _contact(row) if row else None
+
+
+# --- Emails: every draft version kept; sent ones never change (FR-EML-04, FR-ACC-03) ---
+
+
+def create_email(
+    conn: sqlite3.Connection,
+    project_id: int,
+    kind: str,
+    subject: str,
+    body: str,
+    based_on: dict | None = None,
+) -> Email:
+    """Save a new draft as the next version of `kind` for the project."""
+    if kind not in EMAIL_KINDS:
+        raise ValueError(f"unknown email kind: {kind!r}")
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO email (project_id, kind, version, subject, body, based_on, created_at) "
+            "SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, ?, ?, ? "
+            "FROM email WHERE project_id = ? AND kind = ?",
+            (project_id, kind, subject, body, json.dumps(based_on or {}), now_utc(),
+             project_id, kind),
+        )
+    return _must_get_email(conn, cur.lastrowid)
+
+
+def get_email(conn: sqlite3.Connection, email_id: int) -> Email | None:
+    row = conn.execute("SELECT * FROM email WHERE id = ?", (email_id,)).fetchone()
+    return Email.from_row(row) if row else None
+
+
+def _must_get_email(conn: sqlite3.Connection, email_id: int) -> Email:
+    email = get_email(conn, email_id)
+    if email is None:
+        raise LookupError(f"no email {email_id}")
+    return email
+
+
+def latest_email(
+    conn: sqlite3.Connection, project_id: int, kind: str, status: str | None = None
+) -> Email | None:
+    """The newest `kind` email for the project, optionally only with `status`."""
+    sql = "SELECT * FROM email WHERE project_id = ? AND kind = ?"
+    params: list[Any] = [project_id, kind]
+    if status is not None:
+        sql += " AND status = ?"
+        params.append(status)
+    row = conn.execute(sql + " ORDER BY version DESC LIMIT 1", params).fetchone()
+    return Email.from_row(row) if row else None
+
+
+def discard_email(conn: sqlite3.Connection, email_id: int) -> Email:
+    """Mark an unsent draft as discarded; it is kept (FR-FUP-06). Sent emails cannot change."""
+    with conn:
+        conn.execute(
+            "UPDATE email SET status = 'discarded' WHERE id = ? AND status = 'draft'", (email_id,)
+        )
+    return _must_get_email(conn, email_id)
+
+
+def outreach_sent(conn: sqlite3.Connection, project_id: int) -> bool:
+    """True once the outreach email is sent: Back is locked from then on (FR-NAV-01)."""
+    row = conn.execute(
+        "SELECT 1 FROM email WHERE project_id = ? AND kind = 'outreach' AND status = 'sent'",
+        (project_id,),
+    ).fetchone()
+    return row is not None
+
+
+def sent_emails(conn: sqlite3.Connection, project_id: int) -> list[Email]:
+    """The project's sent emails, oldest first."""
+    rows = conn.execute(
+        "SELECT * FROM email WHERE project_id = ? AND status = 'sent' ORDER BY sent_at, id",
+        (project_id,),
+    ).fetchall()
+    return [Email.from_row(r) for r in rows]
+
+
+def record_sent(
+    conn: sqlite3.Connection,
+    email_id: int,
+    sent_by: int,
+    sent_by_name: str,
+    to: list[str],
+    cc: list[str],
+    message_id: str,
+    thread_id: str | None,
+    new_stage: str | None = None,
+) -> Email:
+    """After the mailbox accepted an email, record it in one transaction:
+
+    the email becomes sent (with To, CC and the mail IDs), a send_log row is written
+    (FR-ACC-03), its thread is linked to the project (FR-GML-06), the thread state becomes
+    awaiting reply (FR-TRK-03), the last email date is set, a reminder adds to the count
+    (FR-FUP-02), and the project moves to `new_stage` if given.
+    """
+    now = now_utc()
+    with conn:
+        conn.execute(
+            "INSERT INTO user (telegram_id, name, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(telegram_id) DO UPDATE SET name = excluded.name",
+            (sent_by, sent_by_name, now),
+        )
+        row = conn.execute(
+            "SELECT * FROM email WHERE id = ? AND status = 'draft'", (email_id,)
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"email {email_id} is not an unsent draft")
+        project_id, kind = row["project_id"], row["kind"]
+        conn.execute(
+            "UPDATE email SET status = 'sent', to_json = ?, cc_json = ?, mail_message_id = ?, "
+            "conversation_id = ?, sent_at = ? WHERE id = ?",
+            (json.dumps(to), json.dumps(cc), message_id, thread_id, now, email_id),
+        )
+        conn.execute(
+            "INSERT INTO send_log (email_id, project_id, sent_by, to_json, cc_json, subject, "
+            "sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (email_id, project_id, sent_by, json.dumps(to), json.dumps(cc), row["subject"], now),
+        )
+        if thread_id:
+            conn.execute(
+                "INSERT INTO project_thread (project_id, thread_id, added_how, added_at) "
+                "VALUES (?, ?, 'sent', ?) ON CONFLICT(project_id, thread_id) DO NOTHING",
+                (project_id, thread_id, now),
+            )
+        conn.execute(
+            "UPDATE outreach_project SET thread_state = 'awaiting_reply', last_email_at = ?, "
+            "conversation_id = COALESCE(conversation_id, ?), "
+            "reminder_count = reminder_count + ?, stage = COALESCE(?, stage), updated_at = ? "
+            "WHERE id = ?",
+            (now, thread_id, 1 if kind == "reminder" else 0, new_stage, now, project_id),
+        )
+    return _must_get_email(conn, email_id)
+
+
+def last_send(conn: sqlite3.Connection, project_id: int) -> SendRecord | None:
+    """The project's latest send, with the sender's name (FR-ACC-03)."""
+    row = conn.execute(
+        "SELECT s.*, u.name AS sent_by_name FROM send_log s JOIN user u "
+        "ON u.telegram_id = s.sent_by WHERE s.project_id = ? ORDER BY s.sent_at DESC, s.id DESC "
+        "LIMIT 1",
+        (project_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return SendRecord(
+        row["email_id"],
+        row["sent_by"],
+        row["sent_by_name"],
+        json.loads(row["to_json"]),
+        json.loads(row["cc_json"]),
+        row["subject"],
+        row["sent_at"],
+    )
+
+
+def thread_message_ids(
+    conn: sqlite3.Connection, project_id: int, thread_id: str | None
+) -> list[tuple[str, str, bool]]:
+    """Known messages in a thread, oldest first: (message ID, time, from the company).
+
+    With thread_id None: the project's sent emails whose thread is not known yet.
+    Used for the reply headers that keep a follow-up in its thread (FR-GML-08).
+    """
+    if thread_id is None:
+        sent = conn.execute(
+            "SELECT mail_message_id, sent_at FROM email WHERE project_id = ? AND status = 'sent' "
+            "AND conversation_id IS NULL AND mail_message_id IS NOT NULL",
+            (project_id,),
+        ).fetchall()
+        return sorted((r[0], r[1], False) for r in sent)
+    sent = conn.execute(
+        "SELECT mail_message_id, sent_at FROM email WHERE project_id = ? AND status = 'sent' "
+        "AND conversation_id = ? AND mail_message_id IS NOT NULL",
+        (project_id, thread_id),
+    ).fetchall()
+    seen = conn.execute(
+        "SELECT message_id, received_at FROM seen_message WHERE project_id = ? AND thread_id = ?",
+        (project_id, thread_id),
+    ).fetchall()
+    found = [(r[0], r[1], False) for r in sent] + [(r[0], r[1], True) for r in seen]
+    return sorted(found, key=lambda m: m[1])
+
+
+# --- Status: set only by /update_status, every change logged (FR-STS-01, NFR-SEC-04) ---
+
+
+def set_status(
+    conn: sqlite3.Connection, project_id: int, status: str, changed_by: int, changed_by_name: str
+) -> Project:
+    if status not in STATUSES or status == "none":
+        raise ValueError(f"unknown status: {status!r}")
+    now = now_utc()
+    with conn:
+        conn.execute(
+            "INSERT INTO user (telegram_id, name, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(telegram_id) DO UPDATE SET name = excluded.name",
+            (changed_by, changed_by_name, now),
+        )
+        row = conn.execute(
+            "SELECT status FROM outreach_project WHERE id = ?", (project_id,)
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"no project {project_id}")
+        conn.execute(
+            "UPDATE outreach_project SET status = ?, updated_at = ? WHERE id = ?",
+            (status, now, project_id),
+        )
+        conn.execute(
+            "INSERT INTO status_log (project_id, changed_by, old_status, new_status, changed_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (project_id, changed_by, row["status"], status, now),
+        )
+    return _must_get(conn, project_id)
+
+
+def status_history(conn: sqlite3.Connection, project_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM status_log WHERE project_id = ? ORDER BY id", (project_id,)
+    ).fetchall()
+
+
+# --- Companies already shown in a project (FR-FIND-04) ---
+
+
+def add_shown(conn: sqlite3.Connection, project_id: int, companies: Iterable[str]) -> None:
+    with conn:
+        conn.executemany(
+            "INSERT INTO shown_company (project_id, company_key) VALUES (?, ?) "
+            "ON CONFLICT DO NOTHING",
+            [(project_id, k) for k in {company_key(c) for c in companies} if k],
+        )
+
+
+def shown_keys(conn: sqlite3.Connection, project_id: int) -> set[str]:
+    rows = conn.execute(
+        "SELECT company_key FROM shown_company WHERE project_id = ?", (project_id,)
+    ).fetchall()
+    return {r[0] for r in rows}

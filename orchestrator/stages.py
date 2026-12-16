@@ -1,13 +1,15 @@
 """Stages, thread states and project statuses (Data requirements and state rules).
 
 Stage: draft -> find -> research -> match -> brief -> email -> pitch -> deck_ready;
-any stage -> cancelled; Reopen returns to the saved stage. Moves between stages
-are added with the orchestrator (Stage 5).
+any stage -> cancelled; Reopen returns to the saved stage. Back moves to any earlier
+stage among 1-4 until the outreach email is sent (FR-NAV-01).
 """
 
 from __future__ import annotations
 
 from enum import StrEnum
+
+from tools import data
 
 
 class Stage(StrEnum):
@@ -67,3 +69,54 @@ STATUS_LABELS = {
     Status.PARTNERED: "partnered",
     Status.DECLINED: "declined",
 }
+
+
+# The 4 club portfolios (FR-MAT-01), in the order shown when scores tie.
+PORTFOLIOS = data.PORTFOLIOS
+MIN_FIT = 50  # FR-MAT-05: below this for every portfolio -> "No suitable portfolio"
+
+STAGE_NUMBER = {
+    Stage.FIND: 1,
+    Stage.RESEARCH: 2,
+    Stage.MATCH: 3,
+    Stage.BRIEF: 4,
+    Stage.EMAIL: 5,
+    Stage.PITCH: 6,
+}
+
+# Stages Back can return to (FR-NAV-01), and the stages that offer Back.
+BACK_TARGETS = (Stage.FIND, Stage.RESEARCH, Stage.MATCH, Stage.BRIEF)
+BACK_FROM = (Stage.RESEARCH, Stage.MATCH, Stage.BRIEF, Stage.EMAIL)
+
+# Allowed moves (Data requirements: stage state). Cancel is allowed from every stage;
+# Reopen (cancelled -> saved stage) is checked separately.
+_FORWARD = {
+    Stage.DRAFT: {Stage.FIND, Stage.RESEARCH},  # Find a company / I have a company
+    Stage.FIND: {Stage.RESEARCH},
+    Stage.RESEARCH: {Stage.MATCH},
+    Stage.MATCH: {Stage.BRIEF},
+    Stage.BRIEF: {Stage.EMAIL},
+    Stage.EMAIL: {Stage.PITCH},  # only by sending the outreach email
+    Stage.PITCH: {Stage.DECK_READY},
+    Stage.DECK_READY: set(),
+    Stage.CANCELLED: set(),
+}
+
+
+def back_targets(stage: str) -> list[Stage]:
+    """Earlier stages among 1-4 that Back can go to from `stage` (empty: no Back)."""
+    if stage not in BACK_FROM:
+        return []
+    return [s for s in BACK_TARGETS if STAGE_NUMBER[s] < STAGE_NUMBER[Stage(stage)]]
+
+
+def can_move(current: str, target: str, cancelled_at: str | None = None) -> bool:
+    """True if a project at `current` may move to `target`."""
+    current, target = Stage(current), Stage(target)
+    if current == Stage.CANCELLED:
+        return cancelled_at is not None and target == Stage(cancelled_at)  # FR-NAV-05
+    if target == Stage.CANCELLED:
+        return True  # FR-NAV-04
+    if current == target:
+        return True
+    return target in _FORWARD[current] or target in back_targets(current)
