@@ -197,3 +197,57 @@ def output_versions(conn: sqlite3.Connection, project_id: int, kind: str) -> lis
         (project_id, kind),
     ).fetchall()
     return [StageOutput.from_row(r) for r in rows]
+
+
+# --- Insert-only logs: rows are never changed or deleted (enforced by SQL triggers) ---
+
+
+def log_send(
+    conn: sqlite3.Connection,
+    email_id: int,
+    project_id: int,
+    sent_by: int,
+    to: list[str],
+    cc: list[str],
+    subject: str,
+) -> int:
+    """Record one sent email (FR-ACC-03). Returns the log row ID."""
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO send_log (email_id, project_id, sent_by, to_json, cc_json, subject, "
+            "sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (email_id, project_id, sent_by, json.dumps(to), json.dumps(cc), subject, now_utc()),
+        )
+    return cur.lastrowid
+
+
+def log_usage(
+    conn: sqlite3.Connection,
+    *,
+    agent: str,
+    provider: str,
+    model: str,
+    input_tokens: int,
+    output_tokens: int,
+    project_id: int | None = None,
+    cost_usd: float | None = None,
+    duration_ms: int | None = None,
+) -> int:
+    """Record one AI call with its provider, model and token use. Returns the log row ID."""
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO usage_log (project_id, agent, provider, model, input_tokens, "
+            "output_tokens, cost_usd, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                project_id,
+                agent,
+                provider,
+                model,
+                input_tokens,
+                output_tokens,
+                cost_usd,
+                duration_ms,
+                now_utc(),
+            ),
+        )
+    return cur.lastrowid
