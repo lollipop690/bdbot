@@ -11,6 +11,7 @@ from storage.db import connect, migrate, migration_files, schema_version
 TABLES = {
     "user", "outreach_project", "duplicate_link", "stage_output", "contact", "email",
     "send_log", "usage_log", "seen_message", "shown_company", "chat_state", "schema_version",
+    "project_thread", "mailbox",
 }
 
 

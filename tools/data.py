@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from storage.db import now_utc
-from storage.models import ChatState, Project, StageOutput
+from storage.models import ChatState, Mailbox, Project, StageOutput
 
 # Stage output types (Data requirements: stage_output).
 OUTPUT_KINDS = ("search_round", "profile", "ranking", "brief", "email_draft", "deck")
@@ -304,3 +304,135 @@ def set_chat_state(
             "updated_at = excluded.updated_at",
             (chat_id, project_id, awaiting, now_utc()),
         )
+
+
+# --- Mail threads per project (FR-GML-06, FR-GML-07, FR-GML-08) ---
+
+
+def add_thread(conn: sqlite3.Connection, project_id: int, thread_id: str, how: str) -> None:
+    """Link a thread to the project: 'sent' (our email) or 'linked' (separate email).
+
+    Linking a thread again keeps its row as it is, so Not related stays in force.
+    """
+    if how not in ("sent", "linked"):
+        raise ValueError(f"unknown thread source: {how!r}")
+    with conn:
+        conn.execute(
+            "INSERT INTO project_thread (project_id, thread_id, added_how, added_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(project_id, thread_id) DO NOTHING",
+            (project_id, thread_id, how, now_utc()),
+        )
+
+
+def list_threads(conn: sqlite3.Connection, project_id: int) -> list[str]:
+    """The project's linked threads, oldest first (the outreach thread comes first)."""
+    rows = conn.execute(
+        "SELECT thread_id FROM project_thread WHERE project_id = ? AND unlinked = 0 "
+        "ORDER BY added_at, rowid",
+        (project_id,),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+def unlinked_threads(conn: sqlite3.Connection, project_id: int) -> list[str]:
+    """Threads marked Not related: never reported again (FR-GML-07)."""
+    rows = conn.execute(
+        "SELECT thread_id FROM project_thread WHERE project_id = ? AND unlinked = 1",
+        (project_id,),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
+def unlink_thread(conn: sqlite3.Connection, project_id: int, thread_id: str) -> None:
+    """Not related: stop tracking a separate email's thread (FR-GML-07)."""
+    with conn:
+        cur = conn.execute(
+            "UPDATE project_thread SET unlinked = 1 WHERE project_id = ? AND thread_id = ?",
+            (project_id, thread_id),
+        )
+        if cur.rowcount == 0:
+            conn.execute(
+                "INSERT INTO project_thread (project_id, thread_id, added_how, added_at, "
+                "unlinked) VALUES (?, ?, 'linked', ?, 1)",
+                (project_id, thread_id, now_utc()),
+            )
+
+
+def record_seen(
+    conn: sqlite3.Connection, message_id: str, project_id: int, thread_id: str, received_at: str
+) -> bool:
+    """Remember a reported message. True if it is new (report it), False if seen before."""
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO seen_message (message_id, project_id, thread_id, received_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(message_id) DO NOTHING",
+            (message_id, project_id, thread_id, received_at),
+        )
+    return cur.rowcount == 1
+
+
+def latest_reply_thread(conn: sqlite3.Connection, project_id: int) -> str | None:
+    """The thread of the company's latest reply, among linked threads."""
+    row = conn.execute(
+        "SELECT s.thread_id FROM seen_message s JOIN project_thread t "
+        "ON t.project_id = s.project_id AND t.thread_id = s.thread_id AND t.unlinked = 0 "
+        "WHERE s.project_id = ? ORDER BY s.received_at DESC, s.rowid DESC LIMIT 1",
+        (project_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def last_sent_thread(conn: sqlite3.Connection, project_id: int) -> str | None:
+    """The thread of the club's last sent email."""
+    row = conn.execute(
+        "SELECT conversation_id FROM email WHERE project_id = ? AND status = 'sent' "
+        "AND conversation_id IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 1",
+        (project_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def followup_thread(conn: sqlite3.Connection, project_id: int, kind: str) -> str | None:
+    """Where a follow-up goes (FR-GML-08): one thread only, never several.
+
+    answer, thank_you: the thread of the company's latest reply.
+    reminder: the thread of the club's last email.
+    Falls back to the club's last email, then to the first linked thread.
+    """
+    if kind not in ("answer", "thank_you", "reminder"):
+        raise ValueError(f"not a follow-up kind: {kind!r}")
+    thread = latest_reply_thread(conn, project_id) if kind != "reminder" else None
+    thread = thread or last_sent_thread(conn, project_id)
+    if thread is None:
+        threads = list_threads(conn, project_id)
+        thread = threads[0] if threads else None
+    return thread
+
+
+# --- Mailbox connection state (FR-GML-01, FR-GML-03, FR-GML-04); no secrets here ---
+
+
+def get_mailbox(conn: sqlite3.Connection) -> Mailbox | None:
+    row = conn.execute("SELECT * FROM mailbox WHERE id = 1").fetchone()
+    if row is None:
+        return None
+    return Mailbox(
+        row["provider"], row["address"], row["state"], row["checked_at"], bool(row["notified"])
+    )
+
+
+def set_mailbox(
+    conn: sqlite3.Connection, provider: str, address: str, state: str, notified: bool = False
+) -> Mailbox:
+    with conn:
+        conn.execute(
+            "INSERT INTO mailbox (id, provider, address, state, checked_at, notified) "
+            "VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET provider = excluded.provider, "
+            "address = excluded.address, state = excluded.state, "
+            "checked_at = excluded.checked_at, notified = excluded.notified",
+            (provider, address, state, now_utc(), int(notified)),
+        )
+    mailbox = get_mailbox(conn)
+    if mailbox is None:
+        raise RuntimeError("mailbox state was not saved")
+    return mailbox

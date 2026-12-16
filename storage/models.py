@@ -82,3 +82,12 @@ class ChatState:
     project_id: int | None
     awaiting: str | None
     updated_at: str
+
+
+@dataclass(frozen=True)
+class Mailbox:
+    provider: str
+    address: str
+    state: str  # connected, disconnected, rejected
+    checked_at: str
+    notified: bool
