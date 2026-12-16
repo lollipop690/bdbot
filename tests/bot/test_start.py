@@ -7,7 +7,14 @@ from unittest.mock import AsyncMock, patch
 from telegram.error import BadRequest
 from telegram.ext import ExtBot
 
-from bot.handlers.callbacks import STALE_BUTTON, TEXT_HINT, on_button, on_text, placeholder_text
+from bot.handlers.callbacks import (
+    ASK_PROJECT_NAME,
+    STALE_BUTTON,
+    TEXT_HINT,
+    on_button,
+    on_text,
+    placeholder_text,
+)
 from bot.handlers.start import START_TEXT, start_command
 
 from .conftest import (
@@ -37,15 +44,13 @@ async def test_start_through_app__FR_MENU_01(cfg):
     assert kwargs["reply_markup"].inline_keyboard[0][0].text == "New outreach project"
 
 
-async def test_new_project_button_placeholder__FR_MENU_01(context):
+async def test_new_project_button_asks_for_name__FR_MENU_02(context):
     update = make_callback_update(OWNER_ID, "menu:new")
     await on_button(update, context)
     query = update.callback_query
     query.answer.assert_awaited_once()
     query.edit_message_text.assert_awaited_once_with("You chose: New outreach project")
-    context.bot.send_message.assert_awaited_once_with(
-        chat_id=OWNER_ID, text=placeholder_text("New outreach project")
-    )
+    context.bot.send_message.assert_awaited_once_with(chat_id=OWNER_ID, text=ASK_PROJECT_NAME)
 
 
 async def test_existing_project_button_placeholder__FR_MENU_01(context):
@@ -66,8 +71,7 @@ async def test_unknown_button_removes_keyboard(context):
 
 async def test_old_message_edit_failure_still_answers(context):
     """A press on a message Telegram will not edit (too old, no buttons left) still replies."""
-    for data, expected in (("menu:new", placeholder_text("New outreach project")),
-                           ("old:1", STALE_BUTTON)):
+    for data, expected in (("menu:new", ASK_PROJECT_NAME), ("old:1", STALE_BUTTON)):
         context.bot.send_message.reset_mock()
         update = make_callback_update(OWNER_ID, data)
         update.callback_query.message = None  # inaccessible message

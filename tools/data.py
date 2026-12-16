@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from storage.db import now_utc
-from storage.models import Project, StageOutput
+from storage.models import ChatState, Project, StageOutput
 
 # Stage output types (Data requirements: stage_output).
 OUTPUT_KINDS = ("search_round", "profile", "ranking", "brief", "email_draft", "deck")
@@ -251,3 +251,26 @@ def log_usage(
             ),
         )
     return cur.lastrowid
+
+
+# --- Chat state: open project and awaited text, kept across restarts ---
+
+
+def get_chat_state(conn: sqlite3.Connection, chat_id: int) -> ChatState | None:
+    row = conn.execute("SELECT * FROM chat_state WHERE chat_id = ?", (chat_id,)).fetchone()
+    if row is None:
+        return None
+    return ChatState(row["chat_id"], row["project_id"], row["awaiting"], row["updated_at"])
+
+
+def set_chat_state(
+    conn: sqlite3.Connection, chat_id: int, project_id: int | None, awaiting: str | None
+) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO chat_state (chat_id, project_id, awaiting, updated_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET "
+            "project_id = excluded.project_id, awaiting = excluded.awaiting, "
+            "updated_at = excluded.updated_at",
+            (chat_id, project_id, awaiting, now_utc()),
+        )

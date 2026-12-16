@@ -7,6 +7,7 @@ from cryptography.fernet import Fernet
 from telegram import Update
 
 from config import Config
+from storage.db import connect
 
 OWNER_ID = 111
 STRANGER_ID = 999
@@ -27,10 +28,18 @@ def cfg() -> Config:
 
 
 @pytest.fixture
-def context(cfg):
-    """A fake handler context with cfg in bot_data and an async bot."""
+def db(tmp_path):
+    """A fresh database per test."""
+    conn = connect(tmp_path / "bdbot.db")
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def context(cfg, db):
+    """A fake handler context with cfg and db in bot_data and an async bot."""
     ctx = MagicMock()
-    ctx.bot_data = {"cfg": cfg}
+    ctx.bot_data = {"cfg": cfg, "db": db}
     ctx.bot = MagicMock()
     ctx.bot.send_message = AsyncMock()
     ctx.error = None
@@ -41,7 +50,7 @@ def make_message_update(user_id: int | None, text: str = "/start"):
     """A fake Update for a text message from `user_id` (None: no user)."""
     update = MagicMock(spec=Update)
     update.callback_query = None
-    update.effective_user = None if user_id is None else MagicMock(id=user_id)
+    update.effective_user = None if user_id is None else MagicMock(id=user_id, full_name="Keane")
     update.effective_chat = MagicMock(id=user_id or 0, type="private")
     message = MagicMock()
     message.text = text
@@ -54,7 +63,7 @@ def make_message_update(user_id: int | None, text: str = "/start"):
 def make_callback_update(user_id: int, data: str):
     """A fake Update for an inline button press from `user_id`."""
     update = MagicMock(spec=Update)
-    update.effective_user = MagicMock(id=user_id)
+    update.effective_user = MagicMock(id=user_id, full_name="Keane")
     update.effective_chat = MagicMock(id=user_id, type="private")
     query = MagicMock()
     query.data = data
@@ -69,16 +78,17 @@ def make_callback_update(user_id: int, data: str):
     return update
 
 
-def offline_app(cfg):
+def offline_app(cfg, db=None):
     """A real Application ready for process_update, without calling Telegram.
 
     initialize() would call getMe; instead set the bot user and mark it ready.
+    Without `db`, it gets a fresh in-memory database.
     """
     from telegram import User
 
     from bot.main import build_app
 
-    app = build_app(cfg)
+    app = build_app(cfg, db if db is not None else connect(":memory:"))
     app.bot._bot_user = User(id=1, is_bot=True, first_name="BDBot", username="bdbot_test_bot")
     app._initialized = True
     return app

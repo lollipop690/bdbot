@@ -1,7 +1,7 @@
 """Inline button presses and plain text messages.
 
-Stage 2: the start menu buttons are placeholders. Project creation (FR-MENU-02)
-and the project list (FR-MENU-04) come with storage and the orchestrator.
+New outreach project asks for a name and saves the project (FR-MENU-02).
+Existing outreach project (FR-MENU-04) is still a placeholder until Stage 5.
 """
 
 from __future__ import annotations
@@ -14,12 +14,21 @@ from telegram.ext import ContextTypes
 
 from bot.handlers.common import NEXT_STEP
 from bot.keyboards import EXISTING_PROJECT, MENU, NEW_PROJECT, parse_callback
+from orchestrator import flow
 
 log = logging.getLogger(__name__)
 
 MENU_CHOICES = {"new": NEW_PROJECT, "existing": EXISTING_PROJECT}
 STALE_BUTTON = f"This button no longer works. {NEXT_STEP}"
 TEXT_HINT = f"I am not waiting for any text right now. {NEXT_STEP}"
+ASK_PROJECT_NAME = "Type a name for the new project."
+
+
+def project_saved_text(name: str) -> str:
+    return (
+        f'Project "{name}" saved. Finding or entering a company comes in a later build stage. '
+        "Send /status to see your projects."
+    )
 
 
 def placeholder_text(label: str) -> str:
@@ -43,7 +52,11 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             await query.edit_message_text(f"You chose: {label}")
         except BadRequest:  # message too old, deleted or already edited
             log.info("could not edit the pressed message")
-        await _reply(update, context, placeholder_text(label))
+        if args[0] == "new":
+            flow.begin_new_project(context.bot_data["db"], update.effective_chat.id)
+            await _reply(update, context, ASK_PROJECT_NAME)
+        else:
+            await _reply(update, context, placeholder_text(label))
         return
 
     try:
@@ -54,5 +67,16 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Plain text when no step is waiting for it."""
-    await update.effective_message.reply_text(TEXT_HINT)
+    """Plain text: give it to the step that waits for it, if any."""
+    user = update.effective_user
+    result = flow.handle_text(
+        context.bot_data["db"],
+        update.effective_chat.id,
+        user.id,
+        user.full_name,
+        update.effective_message.text or "",
+    )
+    if result.kind == "created" and result.project is not None:
+        await update.effective_message.reply_text(project_saved_text(result.project.name))
+    else:
+        await update.effective_message.reply_text(TEXT_HINT)

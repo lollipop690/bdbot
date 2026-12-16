@@ -22,24 +22,24 @@ def test_command_list_matches__TR_14():
         assert 1 <= len(text) <= 256 and name.islower()
 
 
-async def test_post_init_registers_commands__TR_14(cfg):
-    app = build_app(cfg)
+async def test_post_init_registers_commands__TR_14(cfg, db):
+    app = build_app(cfg, db)
     with patch.object(ExtBot, "set_my_commands", new_callable=AsyncMock) as set_cmds:
         await post_init(app)
     sent = set_cmds.await_args.args[0]
     assert [c.command for c in sent] == TR_14_COMMANDS
 
 
-async def test_post_init_failure_does_not_stop_the_bot__TR_14(cfg, caplog):
-    app = build_app(cfg)
+async def test_post_init_failure_does_not_stop_the_bot__TR_14(cfg, db, caplog):
+    app = build_app(cfg, db)
     with patch.object(ExtBot, "set_my_commands", new_callable=AsyncMock) as set_cmds:
         set_cmds.side_effect = NetworkError("down")
         await post_init(app)  # no exception
     assert "could not register" in caplog.text
 
 
-def test_build_app_uses_post_init__TR_14(cfg):
-    assert build_app(cfg).post_init is post_init
+def test_build_app_uses_post_init__TR_14(cfg, db):
+    assert build_app(cfg, db).post_init is post_init
 
 
 async def _reply_to(cfg, text: str) -> str:
@@ -49,7 +49,7 @@ async def _reply_to(cfg, text: str) -> str:
     return send.await_args.kwargs["text"]
 
 
-@pytest.mark.parametrize("command", ["setup", "account", "status", "update_status", "back", "cancel"])
+@pytest.mark.parametrize("command", ["setup", "account", "update_status", "back", "cancel"])
 async def test_placeholder_commands_reply__TR_14(cfg, command):
     assert await _reply_to(cfg, f"/{command}") == not_ready_text(f"/{command}")
 

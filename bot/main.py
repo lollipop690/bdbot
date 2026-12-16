@@ -6,6 +6,7 @@ Local test uses long polling (TR-01); webhooks come with the team rollout.
 from __future__ import annotations
 
 import logging
+import sqlite3
 import sys
 
 from telegram import BotCommand, Update
@@ -31,6 +32,7 @@ from bot.handlers.status import status_command
 from bot.handlers.update_status import update_status_command
 from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
+from storage.db import connect
 
 log = logging.getLogger("bdbot")
 
@@ -65,10 +67,11 @@ async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     )
 
 
-def build_app(cfg: Config) -> Application:
+def build_app(cfg: Config, db: sqlite3.Connection) -> Application:
     """Build the Telegram application with every handler registered."""
     app = Application.builder().token(cfg.telegram_bot_token).post_init(post_init).build()
     app.bot_data["cfg"] = cfg
+    app.bot_data["db"] = db  # TR-08: handlers pass it to the orchestrator
 
     # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
     app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)
@@ -110,11 +113,16 @@ def main() -> int:
         len(cfg.allowlist_telegram_ids),
     )
 
-    app = build_app(cfg)
-    log.info("bot starting (long polling)")
-    # TR-01: long polling. run_polling stops cleanly on SIGINT and SIGTERM (docker stop).
-    # Only messages and button presses: no edited messages, inline queries or polls.
-    app.run_polling(allowed_updates=ALLOWED_UPDATES)
+    db = connect(DATA_DIR / "bdbot.db")  # applies new migrations
+    log.info("database ready")
+    try:
+        app = build_app(cfg, db)
+        log.info("bot starting (long polling)")
+        # TR-01: long polling. run_polling stops cleanly on SIGINT and SIGTERM (docker stop).
+        # Only messages and button presses: no edited messages, inline queries or polls.
+        app.run_polling(allowed_updates=ALLOWED_UPDATES)
+    finally:
+        db.close()
     log.info("stopped")
     return 0
 
