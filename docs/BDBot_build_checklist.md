@@ -125,13 +125,13 @@ bdbot/
 
 ## Stage 2: Bot layer
 
-- [ ] [Agent] Start the bot with long polling in `bot/main.py`.
-- [ ] [Agent] Add the allowlist check in front of every handler; anyone else gets "access not allowed" and nothing runs (FR-ACC-01, NFR-SEC-02).
-- [ ] [Agent] Register the commands in Telegram: `/setup`, `/account`, `/start`, `/status`, `/update_status`, `/back`, `/cancel` (TR-14).
-- [ ] [Agent] Build the inline button helpers in `keyboards.py`.
-- [ ] [Agent] Add a global error handler that tells you what went wrong and what to do next (NFR-USE-02).
-- [ ] [Agent] Make `/start` show New outreach project and Existing outreach project (placeholders for now).
-- [ ] [Agent] Write unit tests for the allowlist check.
+- [x] [Agent] Start the bot with long polling in `bot/main.py`.
+- [x] [Agent] Add the allowlist check in front of every handler; anyone else gets "access not allowed" and nothing runs (FR-ACC-01, NFR-SEC-02).
+- [x] [Agent] Register the commands in Telegram: `/setup`, `/account`, `/start`, `/status`, `/update_status`, `/back`, `/cancel` (TR-14).
+- [x] [Agent] Build the inline button helpers in `keyboards.py`.
+- [x] [Agent] Add a global error handler that tells you what went wrong and what to do next (NFR-USE-02).
+- [x] [Agent] Make `/start` show New outreach project and Existing outreach project (placeholders for now).
+- [x] [Agent] Write unit tests for the allowlist check.
 - [ ] [You] Test `/start` from your account and from a second Telegram account.
 
 **Done when:** your account gets the start menu, and a second Telegram account gets "access not allowed".
