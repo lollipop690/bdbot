@@ -25,6 +25,8 @@ def test_main_runs_long_polling__TR_01(cfg, tmp_path):
 
 
 def test_main_stops_on_missing_config(capsys):
-    with patch.object(bot_main, "load_config", side_effect=bot_main.ConfigError("Missing in .env: X.")):
+    with patch.object(
+        bot_main, "load_config", side_effect=bot_main.ConfigError("Missing in .env: X.")
+    ):
         assert bot_main.main() == 1
     assert "Missing in .env: X." in capsys.readouterr().err

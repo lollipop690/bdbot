@@ -1,5 +1,14 @@
-"""/cancel command. Placeholder until its build stage (TR-14)."""
+"""/cancel: cancel the open project; it is kept and can be reopened (FR-NAV-04)."""
 
-from bot.handlers.common import not_ready
+from __future__ import annotations
 
-cancel_command = not_ready("/cancel")
+from telegram import Update
+from telegram.ext import ContextTypes
+
+from bot.handlers.common import make_ctx, send_screens
+from orchestrator import flow
+
+
+async def cancel_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    screens = await flow.cancel_command(make_ctx(update, context))
+    await send_screens(context, update.effective_chat.id, screens)

@@ -65,9 +65,7 @@ def ensure_user(conn: sqlite3.Connection, telegram_id: int, name: str) -> None:
         )
 
 
-def create_project(
-    conn: sqlite3.Connection, name: str, owner_id: int, owner_name: str
-) -> Project:
+def create_project(conn: sqlite3.Connection, name: str, owner_id: int, owner_name: str) -> Project:
     """Create a project at stage draft. Names are not checked for duplicates (FR-MENU-02)."""
     name = " ".join(name.split())
     if not name:
@@ -157,7 +155,7 @@ def set_company(
 
     FR-NAV-03: if the project already had a different company, everything saved after
     stage 1 is deleted in the same transaction (profile, ranking, brief, unsent email
-    drafts, deck, contacts) and To/CC are cleared. This is the only place saved outputs
+    drafts, deck, contacts) and To/CC and the portfolio selection are cleared. This is the only place saved outputs
     are ever deleted. Search rounds (stage 1) are kept.
     """
     company = " ".join(company.split())
@@ -197,7 +195,9 @@ def _delete_company_outputs(conn: sqlite3.Connection, project_id: int) -> None:
     conn.execute("DELETE FROM email WHERE project_id = ? AND status != 'sent'", (project_id,))
     conn.execute("DELETE FROM contact WHERE project_id = ?", (project_id,))
     conn.execute(
-        "UPDATE outreach_project SET to_json = '[]', cc_json = '[]' WHERE id = ?", (project_id,)
+        "UPDATE outreach_project SET to_json = '[]', cc_json = '[]', portfolios = '[]' "
+        "WHERE id = ?",
+        (project_id,),
     )
 
 
@@ -537,8 +537,9 @@ def set_recipients(
 ) -> Project:
     """Save To and CC. Raises ValueError if any address is not in email format."""
     to = list(dict.fromkeys(a.strip() for a in to))
-    cc = [a for a in dict.fromkeys(a.strip() for a in cc) if a.lower() not in
-          {t.lower() for t in to}]
+    cc = [
+        a for a in dict.fromkeys(a.strip() for a in cc) if a.lower() not in {t.lower() for t in to}
+    ]
     bad = [a for a in [*to, *cc] if not is_email(a)]
     if bad:
         raise ValueError(f"not an email address: {bad}")
@@ -602,8 +603,15 @@ def add_contact(
         cur = conn.execute(
             "INSERT INTO contact (project_id, name, role, email, linkedin_url, source_url, "
             "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (project_id, name, role, email, clean_linkedin(linkedin_url), source_url.strip(),
-             now_utc()),
+            (
+                project_id,
+                name,
+                role,
+                email,
+                clean_linkedin(linkedin_url),
+                source_url.strip(),
+                now_utc(),
+            ),
         )
     return _contact(conn.execute("SELECT * FROM contact WHERE id = ?", (cur.lastrowid,)).fetchone())
 
@@ -639,8 +647,16 @@ def create_email(
             "INSERT INTO email (project_id, kind, version, subject, body, based_on, created_at) "
             "SELECT ?, ?, COALESCE(MAX(version), 0) + 1, ?, ?, ?, ? "
             "FROM email WHERE project_id = ? AND kind = ?",
-            (project_id, kind, subject, body, json.dumps(based_on or {}), now_utc(),
-             project_id, kind),
+            (
+                project_id,
+                kind,
+                subject,
+                body,
+                json.dumps(based_on or {}),
+                now_utc(),
+                project_id,
+                kind,
+            ),
         )
     return _must_get_email(conn, cur.lastrowid)
 

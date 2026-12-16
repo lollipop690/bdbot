@@ -1,0 +1,302 @@
+"""Approve & Send (outreach and follow-ups) and the Send follow-up menu.
+
+An email goes out only when Approve & Send is pressed (FR-EML-06). Every problem
+keeps the draft unsent and says what to do next (NFR-INT-01, NFR-INT-03, FR-GML-04,
+FR-GML-05). Follow-ups go into one thread only (FR-GML-08).
+"""
+
+from __future__ import annotations
+
+import logging
+
+from auth import mailbox
+from orchestrator import screens as s
+from orchestrator.context import Ctx
+from orchestrator.outreach import draft_or_stale, email_screen, enter_pitch
+from orchestrator.screens import Screen, btn, screen
+from orchestrator.stages import Stage
+from storage.models import Email, Project
+from tools import data
+from tools.mail import (
+    MailError,
+    MailMaybeSent,
+    MailUnavailable,
+    OutgoingEmail,
+    RecipientNotAllowed,
+    reply_subject,
+)
+
+log = logging.getLogger(__name__)
+
+KIND_LABELS = {"reminder": s.REMINDER, "thank_you": s.THANK_YOU, "answer": s.ANSWER_QUERY}
+SENDING = "Sending…"
+NOT_CONNECTED = (
+    "Gmail is not connected, so nothing was sent. Your draft is kept. "
+    "Send /setup, then press Approve & Send again."
+)
+LOGIN_REJECTED = "Not sent: Gmail rejected the login. Your draft is kept."
+MAYBE_SENT = (
+    "The connection broke while sending, so the email may or may not have gone out. "
+    "Check Sent Mail in Gmail before pressing Approve & Send again. The draft is kept as unsent."
+)
+UNAVAILABLE = (
+    "Not sent: Gmail could not be reached or is limiting sending right now. "
+    "Your draft is kept. Try Approve & Send again later."
+)  # NFR-INT-03
+FAILED = "Not sent: something went wrong with Gmail. Your draft is kept. Try again later."
+NO_RECIPIENTS = "Add a To address first: press Edit To / CC."
+MAX_REMINDERS_TEXT = (
+    f"You have sent {data.MAX_REMINDERS} reminders, the most allowed. "
+    "Record how it went with /update_status."
+)  # FR-FUP-02
+NOT_SENT_YET = "Follow-ups come after the outreach email is sent."
+ASK_REASON = "Type what you are thanking them for, e.g. for the meeting on Tuesday."
+ASK_QUESTION = "Paste their question (or the part of their reply to answer)."
+DISCARDED = "Draft discarded. Re-draft or back to menu?"
+MAX_INPUT = 2000
+
+
+def _recipients_line(to: list[str], cc: list[str]) -> str:
+    return f"To: {', '.join(to)}\nCC: {', '.join(cc) or '(none)'}"
+
+
+# --- Follow-up drafts (FR-FUP-03 to 06) ---
+
+
+def followup_screen(project: Project, draft: Email, intro: str = "") -> Screen:
+    """FR-EML-03: To and CC above the subject."""
+    label = KIND_LABELS.get(draft.kind, draft.kind)
+    text = (
+        f"Follow-up draft: {label} (version {draft.version}). {project.company}\n"
+        f"{_recipients_line(project.to, project.cc)}\n"
+        f"Subject: {draft.subject}\n\n{draft.body}"
+    )
+    if intro:
+        text = f"{intro}\n\n{text}"
+    return screen(
+        text,
+        [btn(s.APPROVE_SEND, s.SEND, project.id, draft.id)],
+        [
+            btn(s.REFINE, s.REFINE_EMAIL, project.id, draft.id),
+            btn(s.DISCARD, s.DISCARD_ACT, project.id, draft.id),
+        ],
+    )
+
+
+def follow_up_menu(project: Project) -> Screen:
+    return screen(
+        f'Send follow-up for "{project.name}" ({project.company}): which type?',
+        [btn(s.REMINDER, s.FOLLOW_UP_KIND, project.id, "reminder")],
+        [btn(s.THANK_YOU, s.FOLLOW_UP_KIND, project.id, "thank_you")],
+        [btn(s.ANSWER_QUERY, s.FOLLOW_UP_KIND, project.id, "answer")],
+    )
+
+
+async def on_follow_up(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    if not data.outreach_sent(ctx.conn, project.id):
+        return [screen(NOT_SENT_YET)]
+    return [follow_up_menu(project)]
+
+
+async def on_follow_up_kind(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    kind = args[0] if args else ""
+    if not data.outreach_sent(ctx.conn, project.id):
+        return [screen(NOT_SENT_YET)]
+    if kind == "reminder":
+        if project.reminder_count >= data.MAX_REMINDERS:
+            return [screen(MAX_REMINDERS_TEXT)]
+        return await make_followup(ctx, project, "reminder", "")
+    if kind == "thank_you":
+        ctx.await_text(project.id, "thanks_reason")
+        return [screen(ASK_REASON)]
+    if kind == "answer":
+        ctx.await_text(project.id, "question")
+        return [screen(ASK_QUESTION)]
+    return [screen(s.STALE)]
+
+
+def _thread_subject(ctx: Ctx, project: Project, kind: str) -> str:
+    """The subject of the thread the follow-up goes into, as a reply ("Re: ...")."""
+    thread = data.followup_thread(ctx.conn, project.id, kind)
+    sent = data.sent_emails(ctx.conn, project.id)
+    in_thread = [e for e in sent if e.conversation_id == thread] if thread else []
+    first = (in_thread or sent or [None])[0]
+    return reply_subject(first.subject) if first else "Re: MLDA @ NTU"
+
+
+async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> list[Screen]:
+    """A new follow-up draft from the same input each time (FR-FUP-06 Re-draft)."""
+    if len(given) > MAX_INPUT:
+        return [screen(f"That is too long ({MAX_INPUT} characters at most).")]
+    company = project.company or ""
+    if kind == "reminder":
+        outreach = next(
+            (e for e in data.sent_emails(ctx.conn, project.id) if e.kind == "outreach"), None
+        )
+        original = {"subject": outreach.subject, "body": outreach.body} if outreach else {}
+        made = await ctx.agents.write_reminder(
+            project.id,
+            company,
+            original or {"subject": "", "body": ""},
+            project.reminder_count + 1,
+        )
+    elif kind == "thank_you":
+        made = await ctx.agents.write_thank_you(project.id, company, given)
+    else:
+        made = await ctx.agents.write_answer(project.id, company, given)
+    draft = data.create_email(
+        ctx.conn,
+        project.id,
+        kind,
+        _thread_subject(ctx, project, kind),
+        made["body"],
+        {"input": given},
+    )
+    ctx.open(project.id)
+    return [followup_screen(project, draft)]
+
+
+async def on_followup_text(ctx: Ctx, project: Project, text: str, kind: str) -> list[Screen]:
+    return await make_followup(ctx, project, kind, text)
+
+
+async def on_discard(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    email = draft_or_stale(ctx, project, args[0]) if args else None
+    if email is None or email.kind == "outreach":
+        return [screen(s.CLOSED)]
+    data.discard_email(ctx.conn, email.id)
+    return [
+        screen(
+            DISCARDED,  # FR-FUP-06
+            [btn(s.REDRAFT, s.REDRAFT_ACT, project.id, email.id)],
+            [btn(s.BACK_TO_MENU, s.MENU, "start")],
+        )
+    ]
+
+
+async def on_redraft(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    try:
+        email = data.get_email(ctx.conn, int(args[0]))
+    except (IndexError, ValueError):
+        return [screen(s.STALE)]
+    if email is None or email.project_id != project.id or email.kind == "outreach":
+        return [screen(s.STALE)]
+    if email.kind == "reminder" and project.reminder_count >= data.MAX_REMINDERS:
+        return [screen(MAX_REMINDERS_TEXT)]
+    return await make_followup(ctx, project, email.kind, email.based_on.get("input", ""))
+
+
+# --- Approve & Send ---
+
+
+def _headers(ctx: Ctx, project: Project, kind: str) -> tuple[str | None, list[str], str | None]:
+    """(In-Reply-To, References, thread) that keep a follow-up in its one thread (FR-GML-08).
+
+    answer, thank_you: reply to the company's latest message in the thread of their
+    latest reply; reminder: reply to the club's last email in its thread.
+    """
+    thread = data.followup_thread(ctx.conn, project.id, kind)
+    messages = data.thread_message_ids(ctx.conn, project.id, thread)
+    if not messages and thread is not None:
+        messages = data.thread_message_ids(ctx.conn, project.id, None)
+    refs = [m for m, _, _ in messages]
+    theirs = [m for m, _, company in messages if company]
+    ours = [m for m, _, company in messages if not company]
+    if kind == "reminder":
+        reply_to = (ours or refs or [None])[-1]
+    else:
+        reply_to = (theirs or refs or [None])[-1]
+    return reply_to, refs, thread
+
+
+async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    """FR-EML-06: sent at once, only on this button."""
+    email = draft_or_stale(ctx, project, args[0]) if args else None
+    if email is None:
+        return [screen(s.CLOSED)]
+    outreach = email.kind == "outreach"
+
+    def again(intro: str) -> list[Screen]:
+        if outreach:
+            return [email_screen(project, email, intro)]
+        return [followup_screen(project, email, intro)]
+
+    if outreach and project.stage != Stage.EMAIL:
+        return [screen(s.CLOSED)]
+    if not outreach and not data.outreach_sent(ctx.conn, project.id):
+        return [screen(NOT_SENT_YET)]
+    if email.kind == "reminder" and project.reminder_count >= data.MAX_REMINDERS:
+        return [screen(MAX_REMINDERS_TEXT)]
+    if not project.to:
+        return again(NO_RECIPIENTS)
+    if not mailbox.mailbox_ready(ctx.conn, ctx.cfg):
+        return again(NOT_CONNECTED)  # FR-ACC-04 / FR-GML-01: blocked until /setup works
+
+    in_reply_to, references = None, []
+    if not outreach:
+        in_reply_to, references, _ = _headers(ctx, project, email.kind)
+    message = OutgoingEmail(
+        to=project.to,
+        cc=project.cc,
+        subject=email.subject,
+        body=email.body,
+        in_reply_to=in_reply_to,
+        references=references,
+    )
+    await ctx.say(SENDING)
+    try:
+        sent = await mailbox.send(ctx.conn, ctx.cfg, message, backend_factory=ctx.mail_factory)
+    except RecipientNotAllowed as err:  # FR-GML-05: name the address
+        return again(
+            "Not sent: test mode is on and these addresses are not in GMAIL_TEST_RECIPIENTS: "
+            f"{', '.join(err.addresses)}. Change To / CC, or edit the setting in .env."
+        )
+    except mailbox.MailboxNotReady:
+        return again(NOT_CONNECTED)
+    except mailbox.LoginRejected as err:  # FR-GML-04
+        extra = [s.reconnect_screen()] if err.notify_owner else []
+        return [*again(LOGIN_REJECTED), *extra]
+    except MailMaybeSent:
+        return again(MAYBE_SENT)
+    except MailUnavailable:
+        return again(UNAVAILABLE)
+    except MailError:
+        log.exception("send failed")
+        return again(FAILED)
+
+    data.record_sent(
+        ctx.conn,
+        email.id,
+        ctx.user_id,
+        ctx.user_name,
+        project.to,
+        project.cc,
+        sent.message_id,
+        sent.thread_id,
+        Stage.PITCH if outreach else None,
+    )
+    record = data.last_send(ctx.conn, project.id)
+    lines = [
+        f'Sent: "{email.subject}"',
+        _recipients_line(project.to, project.cc),  # FR-EML-07: confirm To/CC
+        f"Sent by {record.sent_by_name} on {s.when(record.sent_at)}." if record else "",
+    ]
+    if sent.refused:
+        lines.append(f"Gmail would not deliver to: {', '.join(sent.refused)}.")
+    lines.append("Reply tracking is on for this project.")
+    if outreach:
+        lines.append("\nDraft slides now?")
+        return [
+            screen(
+                "\n".join(x for x in lines if x),
+                [
+                    btn(s.NOW, s.SLIDES, project.id, "now"),
+                    btn(s.LATER, s.SLIDES, project.id, "later"),
+                ],
+            )
+        ]
+    ctx.open(project.id)
+    return [screen("\n".join(x for x in lines if x), [btn(s.MENU_LABEL, s.MENU, "start")])]
+
+
+__all__ = ["enter_pitch", "followup_screen", "on_send"]

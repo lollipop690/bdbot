@@ -36,8 +36,11 @@ def box(cfg):
 @pytest.fixture
 def mail_context(context, box):
     context.bot_data["mail_backend_factory"] = lambda cfg: GmailBackend(
-        cfg.gmail_address, cfg.gmail_app_password,
-        smtp_factory=box.smtp, imap_factory=box.imap, sleep=lambda s: None,
+        cfg.gmail_address,
+        cfg.gmail_app_password,
+        smtp_factory=box.smtp,
+        imap_factory=box.imap,
+        sleep=lambda s: None,
     )
     return context
 
@@ -93,8 +96,13 @@ async def test_disconnect_button__FR_GML_03(mail_context, db):
     assert data.get_mailbox(db).state == "disconnected"
     update = make_message_update(OWNER_ID, "/account")
     await account_command(update, mail_context)
-    labels = [b.text for row in update.effective_message.reply_text.await_args.kwargs[
-        "reply_markup"].inline_keyboard for b in row]
+    labels = [
+        b.text
+        for row in update.effective_message.reply_text.await_args.kwargs[
+            "reply_markup"
+        ].inline_keyboard
+        for b in row
+    ]
     assert labels == ["Reconnect"]
 
 

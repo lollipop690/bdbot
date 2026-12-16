@@ -8,8 +8,9 @@ import pytest
 from telegram.error import NetworkError
 from telegram.ext import ExtBot
 
-from bot.handlers.common import not_ready_text
 from bot.main import COMMANDS, build_app, post_init
+from orchestrator.projects import NO_PROJECTS
+from orchestrator.screens import NO_OPEN
 
 from .conftest import OWNER_ID, message_update, offline_app
 
@@ -49,13 +50,14 @@ async def _reply_to(cfg, text: str) -> str:
     return send.await_args.kwargs["text"]
 
 
-@pytest.mark.parametrize("command", ["update_status", "back", "cancel"])
-async def test_placeholder_commands_reply__TR_14(cfg, command):
-    assert await _reply_to(cfg, f"/{command}") == not_ready_text(f"/{command}")
+@pytest.mark.parametrize("command", ["back", "cancel"])
+async def test_commands_with_no_open_project__TR_14(cfg, command):
+    assert await _reply_to(cfg, f"/{command}") == NO_OPEN
 
 
-async def test_update_status_with_space__TR_14(cfg):
-    assert await _reply_to(cfg, "/update status") == not_ready_text("/update_status")
+async def test_update_status_with_space__TR_14__FR_STS_02(cfg):
+    assert await _reply_to(cfg, "/update status") == NO_PROJECTS
+    assert await _reply_to(cfg, "/update_status") == NO_PROJECTS
 
 
 async def test_unknown_command_says_what_to_do(cfg):

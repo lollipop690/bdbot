@@ -52,8 +52,13 @@ def test_split_addresses():
 
 def test_contacts_public_only__FR_CON_05__FR_CON_06(conn, project_id):
     c = data.add_contact(
-        conn, project_id, "Jamie Tan", "Head of Partnerships", "not an email",
-        "https://www.linkedin.com/company/acme", "https://acme.com/team",
+        conn,
+        project_id,
+        "Jamie Tan",
+        "Head of Partnerships",
+        "not an email",
+        "https://www.linkedin.com/company/acme",
+        "https://acme.com/team",
     )
     assert c.email is None and c.linkedin_url is None
     again = data.add_contact(
@@ -61,8 +66,13 @@ def test_contacts_public_only__FR_CON_05__FR_CON_06(conn, project_id):
     )
     assert again.id == c.id  # saved once
     d = data.add_contact(
-        conn, project_id, "Sam Lee", "CTO", "sam@acme.com",
-        "https://sg.linkedin.com/in/sam-lee", "https://acme.com/about",
+        conn,
+        project_id,
+        "Sam Lee",
+        "CTO",
+        "sam@acme.com",
+        "https://sg.linkedin.com/in/sam-lee",
+        "https://acme.com/about",
     )
     assert d.linkedin_url == "https://sg.linkedin.com/in/sam-lee"
     assert [x.name for x in data.list_contacts(conn, project_id)] == ["Jamie Tan", "Sam Lee"]
@@ -89,11 +99,17 @@ def test_record_sent__FR_ACC_03__FR_TRK_03(conn, project_id):
         conn, e.id, 111, "Keane", ["a@acme.com"], ["b@acme.com"], "<m1@x>", "T1", "pitch"
     )
     assert (sent.status, sent.to, sent.cc, sent.conversation_id) == (
-        "sent", ["a@acme.com"], ["b@acme.com"], "T1"
+        "sent",
+        ["a@acme.com"],
+        ["b@acme.com"],
+        "T1",
     )
     p = data.get_project(conn, project_id)
     assert (p.stage, p.thread_state, p.conversation_id, p.reminder_count) == (
-        "pitch", "awaiting_reply", "T1", 0
+        "pitch",
+        "awaiting_reply",
+        "T1",
+        0,
     )
     assert p.last_email_at is not None
     assert data.outreach_sent(conn, project_id)

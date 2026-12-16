@@ -12,29 +12,50 @@ from collections.abc import Sequence
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
+# Button labels and actions live in orchestrator/screens.py (wording from the workflow doc).
+from orchestrator.screens import (
+    ACCOUNT,
+    APPROVE,
+    APPROVE_SEND,
+    BACK,
+    CANCEL,
+    CHOOSE_ANOTHER,
+    CONTINUE,
+    DISCONNECT,
+    EXISTING_PROJECT,
+    MENU,
+    NEW_PROJECT,
+    PROCEED_ANYWAY,
+    RECONNECT,
+    REFINE,
+    REOPEN,
+    SEARCH_AGAIN,
+    UNDERSTAND,
+    Screen,
+)
+
+__all__ = [
+    "ACCOUNT",
+    "APPROVE",
+    "APPROVE_SEND",
+    "BACK",
+    "CANCEL",
+    "CHOOSE_ANOTHER",
+    "CONTINUE",
+    "DISCONNECT",
+    "EXISTING_PROJECT",
+    "MENU",
+    "NEW_PROJECT",
+    "PROCEED_ANYWAY",
+    "RECONNECT",
+    "REFINE",
+    "REOPEN",
+    "SEARCH_AGAIN",
+    "UNDERSTAND",
+]
+
 MAX_CALLBACK_BYTES = 64
 _PART = re.compile(r"^[A-Za-z0-9_-]+$")
-
-# Button labels, exactly as in the workflow doc.
-NEW_PROJECT = "New outreach project"  # FR-MENU-01
-EXISTING_PROJECT = "Existing outreach project"  # FR-MENU-01
-CONTINUE = "Continue"
-APPROVE = "Approve"
-UNDERSTAND = "Understand"
-REFINE = "Refine"
-APPROVE_SEND = "Approve & Send"
-SEARCH_AGAIN = "Search again"
-PROCEED_ANYWAY = "Proceed anyway"
-CHOOSE_ANOTHER = "Choose another"
-BACK = "Back"
-CANCEL = "Cancel"
-REOPEN = "Reopen"
-RECONNECT = "Reconnect"  # FR-GML-03, FR-GML-04
-DISCONNECT = "Disconnect"  # FR-GML-03
-
-# Callback actions.
-MENU = "menu"
-ACCOUNT = "acct"
 
 
 def callback_data(action: str, *args: str | int) -> str:
@@ -87,3 +108,10 @@ def account_buttons(connected: bool) -> InlineKeyboardMarkup:
 def reconnect_button() -> InlineKeyboardMarkup:
     """FR-GML-04: the button on the login-rejected message."""
     return keyboard([[button(RECONNECT, ACCOUNT, "reconnect")]])
+
+
+def markup(screen: Screen) -> InlineKeyboardMarkup | None:
+    """The screen's buttons as an inline keyboard (None when it has none)."""
+    if not screen.buttons:
+        return None
+    return keyboard([[button(b.label, b.action, *b.args) for b in row] for row in screen.buttons])

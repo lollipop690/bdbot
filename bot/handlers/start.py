@@ -7,8 +7,9 @@ from telegram.ext import ContextTypes
 
 from bot.keyboards import start_menu
 from orchestrator import flow
+from orchestrator.screens import START_TEXT
 
-START_TEXT = "New or existing project?"  # workflow doc wording
+__all__ = ["START_TEXT", "start_command"]
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

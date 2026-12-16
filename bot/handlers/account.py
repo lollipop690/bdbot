@@ -13,34 +13,26 @@ from telegram.ext import ContextTypes
 from auth import mailbox
 from bot.keyboards import account_buttons, reconnect_button
 from config import Config
+from orchestrator.screens import FIX_STEPS, RECONNECT_NOTICE
 from tools.mail import get_backend
 
 SGT = timezone(timedelta(hours=8), "SGT")  # Singapore has no daylight saving
 
 CHECKING = "Checking your Gmail login…"
-FIX_STEPS = (
-    "To fix it:\n"
-    "1. Create a new app password at https://myaccount.google.com/apppasswords\n"
-    "2. Put it in .env as GMAIL_APP_PASSWORD\n"
-    "3. Run: docker compose up -d\n"
-)
 REJECTED = (
     "Gmail rejected the app password, so the bot cannot send or read mail.\n"
     + FIX_STEPS
     + "4. Send /setup again."
 )  # FR-GML-02
 UNREACHABLE = "I could not reach Gmail. Check the internet connection, then send /setup again."
-FAILED = "Gmail did not work as expected. Send /setup to try again; if it keeps failing, check the log."
+FAILED = (
+    "Gmail did not work as expected. Send /setup to try again; if it keeps failing, check the log."
+)
 NOT_SET_UP = "No mailbox is connected yet. Send /setup to connect your Gmail."
 DISCONNECTED = (
     "Gmail disconnected. Sending and reply checks are off until you send /setup or press "
     "Reconnect. To cut off access completely, delete the app password in your Google account."
 )
-RECONNECT_NOTICE = (
-    "Gmail rejected the app password, so sending and reply checks are paused. "
-    "Your drafts are kept.\n" + FIX_STEPS + "4. Press Reconnect."
-)  # FR-GML-04
-
 STATE_TEXT = {
     "connected": "connected",
     "disconnected": "disconnected (sending and reply checks are off)",
@@ -107,7 +99,8 @@ async def account_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.effective_message.reply_text(NOT_SET_UP)
         return
     await update.effective_message.reply_text(
-        account_text(m, context.bot_data["cfg"]), reply_markup=account_buttons(m.state == "connected")
+        account_text(m, context.bot_data["cfg"]),
+        reply_markup=account_buttons(m.state == "connected"),
     )
 
 

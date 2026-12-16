@@ -1,4 +1,4 @@
-"""/start menu and its placeholder buttons (FR-MENU-01)."""
+"""/start menu, button and text handling in the bot layer (FR-MENU-01)."""
 
 from __future__ import annotations
 
@@ -7,15 +7,10 @@ from unittest.mock import AsyncMock, patch
 from telegram.error import BadRequest
 from telegram.ext import ExtBot
 
-from bot.handlers.callbacks import (
-    ASK_PROJECT_NAME,
-    STALE_BUTTON,
-    TEXT_HINT,
-    on_button,
-    on_text,
-    placeholder_text,
-)
+from bot.handlers.callbacks import STALE_BUTTON, TEXT_HINT, on_button, on_text
 from bot.handlers.start import START_TEXT, start_command
+from orchestrator.projects import NO_PROJECTS
+from orchestrator.screens import ASK_PROJECT_NAME
 
 from .conftest import (
     OWNER_ID,
@@ -49,16 +44,18 @@ async def test_new_project_button_asks_for_name__FR_MENU_02(context):
     await on_button(update, context)
     query = update.callback_query
     query.answer.assert_awaited_once()
-    query.edit_message_text.assert_awaited_once_with("You chose: New outreach project")
-    context.bot.send_message.assert_awaited_once_with(chat_id=OWNER_ID, text=ASK_PROJECT_NAME)
+    query.edit_message_reply_markup.assert_awaited_once_with(reply_markup=None)
+    context.bot.send_message.assert_awaited_once_with(
+        chat_id=OWNER_ID, text=ASK_PROJECT_NAME, reply_markup=None
+    )
 
 
-async def test_existing_project_button_placeholder__FR_MENU_01(context):
+async def test_existing_with_no_projects__FR_MENU_04(context):
     update = make_callback_update(OWNER_ID, "menu:existing")
     await on_button(update, context)
-    reply = context.bot.send_message.await_args.kwargs["text"]
-    assert reply == placeholder_text("Existing outreach project")
-    assert "/start" in reply
+    kwargs = context.bot.send_message.await_args.kwargs
+    assert kwargs["text"] == NO_PROJECTS
+    assert kwargs["reply_markup"].inline_keyboard[0][0].text == "New outreach project"
 
 
 async def test_unknown_button_removes_keyboard(context):
@@ -66,7 +63,9 @@ async def test_unknown_button_removes_keyboard(context):
     await on_button(update, context)
     query = update.callback_query
     query.edit_message_reply_markup.assert_awaited_once_with(reply_markup=None)
-    context.bot.send_message.assert_awaited_once_with(chat_id=OWNER_ID, text=STALE_BUTTON)
+    context.bot.send_message.assert_awaited_once_with(
+        chat_id=OWNER_ID, text=STALE_BUTTON, reply_markup=None
+    )
 
 
 async def test_old_message_edit_failure_still_answers(context):
@@ -78,10 +77,14 @@ async def test_old_message_edit_failure_still_answers(context):
         update.callback_query.edit_message_text.side_effect = BadRequest("message can't be edited")
         update.callback_query.edit_message_reply_markup.side_effect = BadRequest("not modified")
         await on_button(update, context)
-        context.bot.send_message.assert_awaited_once_with(chat_id=OWNER_ID, text=expected)
+        context.bot.send_message.assert_awaited_once_with(
+            chat_id=OWNER_ID, text=expected, reply_markup=None
+        )
 
 
 async def test_plain_text_says_what_to_do(context):
     update = make_message_update(OWNER_ID, "hello")
     await on_text(update, context)
-    update.effective_message.reply_text.assert_awaited_once_with(TEXT_HINT)
+    context.bot.send_message.assert_awaited_once_with(
+        chat_id=OWNER_ID, text=TEXT_HINT, reply_markup=None
+    )
