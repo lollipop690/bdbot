@@ -9,8 +9,9 @@ import logging
 import sys
 
 from telegram import Update
-from telegram.ext import Application
+from telegram.ext import Application, TypeHandler
 
+from bot.allowlist import allowlist_guard
 from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
 
@@ -21,6 +22,9 @@ def build_app(cfg: Config) -> Application:
     """Build the Telegram application with every handler registered."""
     app = Application.builder().token(cfg.telegram_bot_token).build()
     app.bot_data["cfg"] = cfg
+
+    # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
+    app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)
     return app
 
 

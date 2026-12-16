@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from cryptography.fernet import Fernet
+from telegram import Update
 
 from config import Config
 
@@ -38,7 +39,7 @@ def context(cfg):
 
 def make_message_update(user_id: int | None, text: str = "/start"):
     """A fake Update for a text message from `user_id` (None: no user)."""
-    update = MagicMock()
+    update = MagicMock(spec=Update)
     update.callback_query = None
     update.effective_user = None if user_id is None else MagicMock(id=user_id)
     update.effective_chat = MagicMock(id=user_id or 0)
@@ -52,7 +53,7 @@ def make_message_update(user_id: int | None, text: str = "/start"):
 
 def make_callback_update(user_id: int, data: str):
     """A fake Update for an inline button press from `user_id`."""
-    update = MagicMock()
+    update = MagicMock(spec=Update)
     update.effective_user = MagicMock(id=user_id)
     update.effective_chat = MagicMock(id=user_id)
     query = MagicMock()
