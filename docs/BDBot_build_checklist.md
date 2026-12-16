@@ -100,11 +100,11 @@ bdbot/
 - [x] [You] Create the bot with @BotFather in Telegram; save the bot token.
 - [x] [You] Get your own Telegram user ID (for example from @userinfobot); this is the only allowlist entry.
 - [x] [You] Create an Anthropic API key in the Claude Console and add credit.
-- [ ] [You] Register an app in Microsoft Entra ID with your NTU account: public client, device code flow on, delegated permissions Mail.Send, Mail.Read, offline_access. Save the client ID and tenant ID.
-- [ ] [You] Check whether NTU lets you approve the app yourself. If it shows "admin approval required", ask NTU IT now, because this can take time (FR-ACC-07).
+- [ ] [You] (Optional, Stage 12) Register an app in Microsoft Entra ID with your NTU account: public client, device code flow on, delegated permissions Mail.Send, Mail.Read, offline_access. Save the client ID and tenant ID.
+- [ ] [You] (Optional, Stage 12) Check whether NTU lets you approve the app yourself. If it shows "admin approval required", ask NTU IT now, because this can take time (FR-ACC-07).
 - [ ] [You] Read NTU IT's acceptable-use rules for sending email from your student account (NFR-COMP-02).
 
-**Done when:** you have the bot token, your Telegram ID, the Anthropic key, and an Entra app that your NTU account can sign in to.
+**Done when:** you have the bot token, your Telegram ID and the Anthropic key. (The Entra app is optional; see Stage 12.)
 
 ## Stage 1: Project skeleton
 
@@ -147,19 +147,26 @@ bdbot/
 
 **Done when:** the tests pass and `/start → New outreach project` saves a project you can see in `/status` (FR-MENU-02, FR-MENU-06).
 
-## Stage 4: Registration and Outlook
+## Stage 4: Registration and Gmail
 
-- [ ] [Agent] Write `/setup`: start the MSAL device code flow and send the link and code in Telegram (FR-ACC-04).
-- [ ] [Agent] Wait for sign-in in the background; reply "Outlook connected: <address>" or offer a new code after expiry.
-- [ ] [Agent] Encrypt the MSAL token cache with `TOKEN_ENCRYPTION_KEY` and save it under `data/` (NFR-SEC-03).
-- [ ] [Agent] Show the "NTU admin approval needed" message if Microsoft refuses consent (FR-ACC-07).
-- [ ] [Agent] Write `/account` with Reconnect and Disconnect (FR-ACC-05).
-- [ ] [Agent] Write `tools/outlook.py`: `send_email` (returns the conversation ID), `get_thread`, `check_replies`. Use mocked Graph responses in tests.
-- [ ] [Agent] Handle expired or revoked sign-in: message you with Reconnect; keep drafts (FR-ACC-06, NFR-INT-01).
-- [ ] [You] Run `/setup` and sign in with your NTU account on the Microsoft page.
-- [ ] [You] Send one test email to yourself through the bot, reply to it, and check the bot reads the reply.
+The bot uses your personal Gmail through SMTP and IMAP with an app password. NTU Outlook is optional (Stage 12).
 
-**Done when:** `/setup` connects your school Outlook from Telegram and a test email reaches your inbox.
+- [ ] [You] Turn on 2-Step Verification in your Google account.
+- [ ] [You] Create an app password named `BDBot` at myaccount.google.com/apppasswords.
+- [ ] [You] Put `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in `.env`. While testing, also put your test addresses in `GMAIL_TEST_RECIPIENTS`; leave it empty to send to anyone.
+- [ ] [Agent] Add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `GMAIL_TEST_RECIPIENTS` to `config.py` and `.env.example` in place of the Gmail client ID and secret (NFR-SEC-05).
+- [ ] [Agent] Write the mail layer in `tools/mail.py` with the backend picked by `MAIL_PROVIDER` (TR-18).
+- [ ] [Agent] Write `tools/gmail.py`: `send_email` (returns the thread ID; follow-ups in a chosen thread), `get_thread`, `check_replies` (same-thread replies and separate emails from the company's domain). Use a fake mail server in tests (FR-GML-06, FR-GML-07, TR-17).
+- [ ] [Agent] Add migration `002`: the `project_thread` table, with helpers to add, list, link and unlink threads and to find the thread of the latest reply (FR-GML-07, FR-GML-08).
+- [ ] [Agent] Write `/setup`: check the login and reply "Gmail connected: <address>", or explain the fix (FR-GML-01, FR-GML-02).
+- [ ] [Agent] Write `/account` with Reconnect and Disconnect (FR-GML-03).
+- [ ] [Agent] Refuse To or CC addresses outside `GMAIL_TEST_RECIPIENTS` while it is set (FR-GML-05).
+- [ ] [Agent] Handle a rejected login: message you with Reconnect; pause sending and reply checks; keep drafts (FR-GML-04, NFR-INT-01).
+- [ ] [Agent] Write `scripts/try_mail.py`: send one test email (asks first), then print the replies in its thread and any separate emails from the same domain or address.
+- [ ] [You] Run `/setup` in Telegram and check it says "Gmail connected".
+- [ ] [You] Run `scripts/try_mail.py`; reply to the email, and send a fresh email from another test address at the same domain (or the same address). Run it again and check the reply shows as "same thread" and the fresh email as "separate email".
+
+**Done when:** `/setup` connects your Gmail from Telegram, a test email reaches your inbox, and the reply and the separate email are both read back with the right labels.
 
 ## Stage 5: Orchestrator and flow (sample outputs)
 
@@ -218,6 +225,8 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 - [ ] [Agent] Write tests with mocked Graph replies and a shorter test interval.
 - [ ] [You] Send a real email to a second address you own, reply from it, and check the Telegram message.
 
+- [ ] [Agent] Show each reply labelled "In the same thread" or "Separate email (new thread)" with a Not related button; send answers and thank-yous in the thread of the latest reply and reminders in the thread of the club's last email (FR-GML-07, FR-GML-08).
+
 **Done when:** you send a real email to a test address, reply from that address, and get the reply message in Telegram within 15 minutes.
 
 ## Stage 9: Knowledge base (when materials are ready)
@@ -261,6 +270,22 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 
 **Done when:** the bot answers from the Pi after a reboot, with your Outlook still connected.
 
+## Stage 12: Switch to NTU Outlook (optional, when NTU approves)
+
+Only needed if you want outreach to go from your NTU Outlook. Until then the bot uses your Gmail (Stage 4).
+
+- [ ] [You] Do the two optional Stage 0 items: register the Entra app, and check whether NTU needs admin approval (FR-ACC-07).
+- [ ] [You] Put `MS_CLIENT_ID` and `MS_TENANT_ID` in `.env`.
+- [ ] [Agent] Add the Outlook backend to the mail layer with Microsoft Graph: `send_email` (returns the conversation ID), `get_thread`, `check_replies`; mocked Graph responses in tests (TR-06, TR-07, TR-18).
+- [ ] [Agent] Add the Outlook path to `/setup`: MSAL device code flow, link and code in Telegram, wait in the background, reply "Outlook connected: <address>" or offer a new code (FR-ACC-04).
+- [ ] [Agent] Encrypt the MSAL token cache with `TOKEN_ENCRYPTION_KEY` under `data/` (NFR-SEC-03).
+- [ ] [Agent] Show the "NTU admin approval needed" message if Microsoft refuses consent (FR-ACC-07).
+- [ ] [Agent] `/account`, expired sign-in and Reconnect for Outlook (FR-ACC-05, FR-ACC-06).
+- [ ] [You] Set `MAIL_PROVIDER=outlook`, run `/setup` and sign in with your NTU account.
+- [ ] [You] Send one test email to yourself, reply to it, and check the bot reads the reply.
+
+**Done when:** `/setup` connects your school Outlook from Telegram and a test email reaches your inbox.
+
 ## Summary
 
 | Stage | You | Agent | Review |
@@ -269,11 +294,12 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 | 1: Project skeleton | 2 | 7 | 1 |
 | 2: Bot layer | 1 | 7 | 0 |
 | 3: Storage | 0 | 5 | 1 |
-| 4: Registration and Outlook | 2 | 7 | 0 |
+| 4: Registration and Gmail | 5 | 9 | 0 |
 | 5: Orchestrator and flow (sample outputs) | 0 | 9 | 1 |
 | 6: Agents (Claude) | 1 | 8 | 1 |
 | 7: Files | 1 | 2 | 1 |
-| 8: Sending, tracking and follow-ups | 1 | 8 | 0 |
+| 8: Sending, tracking and follow-ups | 1 | 9 | 0 |
 | 9: Knowledge base (when materials are ready) | 2 | 4 | 1 |
 | 10: End-to-end test on the laptop | 5 | 2 | 0 |
 | 11: Move to the Raspberry Pi (when you have it) | 9 | 2 | 0 |
+| 12: Switch to NTU Outlook (optional) | 4 | 5 | 0 |

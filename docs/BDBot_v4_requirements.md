@@ -15,6 +15,8 @@ BDBot v4 removes the lead role and lead approval: the member who runs a project 
 
 **Changes from v3:** the lead role, lead approval of outreach emails and lead rejection with reasons are removed (v3 BR-07, FR-ACC-02, FR-APR-01 to 04). All members have the same rights. Every send is logged with the member's name instead. All other v3 requirements are unchanged; business requirements are renumbered BR-01 to BR-09.
 
+**Gmail mailbox (Dec 2026):** until NTU Outlook is approved, the bot uses the owner's personal Gmail through SMTP and IMAP with an app password, and it may be used for live outreach (FR-GML-01 to 08, NFR-SEC-05, TR-17, TR-18). The Outlook requirements (FR-ACC-04 to 07, TR-06, TR-07, NFR-SEC-03) are optional (checklist Stage 12), not removed. Where other requirements say "Outlook", read "the connected mailbox". Companies see the owner's personal address, not an NTU one.
+
 ## Business context
 
 **Problem.** MLDA business development members spend hours finding companies, researching them, matching club portfolios, writing emails and building pitch decks by hand. Work is not tracked in one place, so two members can contact the same company.
@@ -74,6 +76,8 @@ All requirements use "shall" and Must / Should / Could priority. Acceptance crit
 
 ### Access and send log (ACC)
 
+FR-ACC-04 to 07 (Outlook sign-in) are optional while the Gmail mailbox is used; see Gmail mailbox (GML) below.
+
 | ID | Requirement | Priority | Acceptance criteria | Traces |
 | --- | --- | --- | --- | --- |
 | FR-ACC-01 | The system shall accept messages only from Telegram user IDs on the allowlist; in the proof of concept the allowlist holds only the owner's (Keane's) Telegram user ID. | Must | Given any other Telegram user, when they send /start or any message, then the bot replies "access not allowed", runs no AI step, sends no email and stores nothing. | BR-02 |
@@ -83,6 +87,21 @@ All requirements use "shall" and Must / Should / Could priority. Acceptance crit
 | FR-ACC-05 | The system shall show the connected Outlook address and connection state on /account, with Reconnect and Disconnect buttons. | Should | When Disconnect is pressed, then the stored token is deleted and sending is blocked until /setup is run again. | BR-06 |
 | FR-ACC-06 | The system shall message the owner in Telegram when the Outlook sign-in expires or is revoked, with a Reconnect button that restarts the device code sign-in. | Must | Given the token is revoked, when the next reply check runs, then the owner gets a Reconnect message and no email is lost from the drafts. | BR-06, BR-07 |
 | FR-ACC-07 | The system shall show a clear message in Telegram when Microsoft refuses the Outlook sign-in because the NTU tenant needs admin approval, and keep sending blocked until the sign-in succeeds. The owner requests approval from NTU IT before setup if needed. | Must | Given NTU requires admin consent, when /setup finishes sign-in, then the bot replies "NTU admin approval needed for Mail.Send and Mail.Read" and no account is connected. | BR-06 |
+
+### Gmail mailbox (GML)
+
+The bot uses the owner's Gmail through SMTP and IMAP with an app password until NTU Outlook is approved. It may be used for live outreach.
+
+| ID | Requirement | Priority | Acceptance criteria | Traces |
+| --- | --- | --- | --- | --- |
+| FR-GML-01 | The system shall check the Gmail login on /setup with the app password from .env, logging in to the sending (SMTP) and reading (IMAP) servers without sending anything, and confirm the address. Sending is blocked until this succeeds. | Must | Given a valid app password, when /setup is sent, then the bot replies "Gmail connected: <address>". | BR-06 |
+| FR-GML-02 | The system shall say in plain words when Gmail rejects the login on /setup, with the steps to fix it (new app password, update .env, restart), and never show the password. | Must | Given a wrong app password, when /setup is sent, then the bot says Gmail rejected it and lists the fix steps. | BR-06 |
+| FR-GML-03 | The system shall show the Gmail address and connection state on /account, with Reconnect (test the login again) and Disconnect (stop using the mailbox until /setup is run again). Revoking the app password is done in the Google account. | Should | When Disconnect is pressed, then sending and reply checks stop until /setup succeeds. | BR-06 |
+| FR-GML-04 | The system shall message the owner with a Reconnect button when Gmail rejects the login during a send or a reply check, pause sending and reply checks, and keep every draft. | Must | Given the app password was deleted, when the next reply check runs, then the owner gets a Reconnect message and no draft is lost. | BR-06, BR-07 |
+| FR-GML-05 | The system shall send only to the addresses in GMAIL\_TEST\_RECIPIENTS while that setting is not empty, and refuse any other To or CC address; when it is empty, any address may be used after Approve & Send. | Must | Given the list is set and To is not on it, when Approve & Send is pressed, then nothing is sent and the bot names that address. | BR-06 |
+| FR-GML-06 | The system shall send and read mail through send\_email, check\_replies and get\_thread: send\_email returns Gmail's thread ID, saved as the project's first thread; follow-ups are sent in a chosen thread with reply headers; check\_replies looks for new messages in each of the project's threads and reports each one once, labelled "In the same thread". | Must | Given a sent email, when a reply arrives in its thread, then the next check reports it once, labelled "In the same thread". | BR-06, BR-07 |
+| FR-GML-07 | The system shall also find new mail outside the project's threads, sent since the first send, from the company's email domain (the domain of the project's To and CC addresses); for public domains (gmail.com, outlook.com, hotmail.com, yahoo.com, icloud.com and similar) only the exact To and CC addresses count. Such a thread is linked to the project by itself and reported once as "Separate email (new thread)", with a Not related button that unlinks it and stops further reports. | Must | Given To is jane@acme.com, when tom@acme.com sends a new email, then the owner gets a notice labelled "Separate email (new thread)" and the thread is tracked from then on. | BR-07 |
+| FR-GML-08 | The system shall send a follow-up that answers the company (an answer or a thank-you) in the thread of the company's latest reply, whichever thread that is, and a reminder in the thread of the club's last email; the same follow-up is never sent into more than one thread. | Must | Given the company last replied in their new thread, when the owner sends an answer, then it goes into that thread only; given the company then replies in the original thread, when the next answer is sent, then it goes into the original thread. | BR-06, BR-07 |
 
 ### Start menu and projects (MENU)
 
@@ -228,6 +247,7 @@ Six records hold all data; a project is never deleted.
 | contact | project id, name, role, email (only if published), LinkedIn URL (linkedin.com/in only, optional), source URL, date found | Deleted on request (PDPA) |
 | email | project id, type (outreach, reminder, thank you, answer), version, To, CC, subject, body, sent flag | Sent emails cannot be edited |
 | send\_log | email id, project id, sent by (member), To, CC, sent time | Written on every send; never edited |
+| project\_thread | project id, thread id, how added (sent or linked), date added, unlinked flag | A project can have several threads (FR-GML-07); the first is the thread of the outreach email |
 
 **Stage state:** draft → 1 Find → 2 Research → 3 Match → 4 Brief → 5 Email → 6 Pitch → deck ready. Back moves to any earlier stage among 1-4 until the outreach email is sent. Any stage → cancelled; cancelled → Reopen returns to the saved stage.
 
@@ -251,6 +271,7 @@ Targets are set for the personal proof of concept and can be tightened for a tea
 | NFR-SEC-02 | Only allowlisted Telegram user IDs shall reach any function; the allowlist check shall run on the server. | Must |
 | NFR-SEC-03 | Microsoft Graph access shall use delegated permissions only: Mail.Send, Mail.Read and offline_access; the token cache shall be stored encrypted on the Raspberry Pi. | Must |
 | NFR-SEC-04 | Every sent email and status change shall be logged with member and time, and the log shall not be editable from the bot. | Must |
+| NFR-SEC-05 | The Gmail app password shall exist only in .env: never logged, stored in the database or sent to Telegram; connections to Gmail shall always be encrypted. NFR-SEC-03 (Outlook) is optional until Outlook is set up. | Must |
 | NFR-PRIV-01 | Contact data shall come only from public sources, with the source URL stored (PDPA). | Must |
 | NFR-PRIV-02 | A contact shall be deleted within 7 days of a deletion request. | Must |
 | NFR-PRIV-03 | The system shall not scrape LinkedIn or generate email addresses from name patterns. | Must |
@@ -289,6 +310,8 @@ BDBot runs as one Python service: a Telegram layer, an Orchestrator agent with s
 | TR-14 | Commands registered in Telegram: /setup (bot registration and Outlook sign-in), /account, /start, /status, /update\_status, /back, /cancel. All setup and use happen in Telegram; there is no separate web page. |
 | TR-15 | Generated files (brief PDFs, decks) shall be stored on the Raspberry Pi under data/briefs/ and data/decks/, one folder per project. |
 | TR-16 | Before setup, the owner shall confirm that the Claude Agent SDK and its bundled CLI run on arm64 Linux on the Raspberry Pi. If they do not, the agents shall run on the Anthropic Python SDK (`anthropic`) with the same tools called from the bot's own code. |
+| TR-17 | Gmail shall use SMTP (smtp.gmail.com:465) and IMAP (imap.gmail.com:993), both encrypted, through Python's smtplib, imaplib and email modules (no new packages); thread IDs come from Gmail's IMAP extension (X-GM-THRID); reading never marks mail as read; the blocking calls run outside the bot's event loop (asyncio.to\_thread). TR-06 and TR-07 (Microsoft Graph) are optional; TR-07's 15-minute check applies to Gmail. |
+| TR-18 | Mail shall go through one mail layer with send\_email, check\_replies and get\_thread; MAIL\_PROVIDER in .env picks the backend (gmail now, outlook later), so adding Outlook changes only the mail layer and /setup. |
 
 The BDBot v4 MVP page (browser prototype) covers the stage flow, duplicate check, contacts, follow-ups and tracking with simulated email and replies; it has no live web search, Outlook or Telegram connection. The flowchart is on the BDBot v4 outreach workflow whiteboard.
 
@@ -410,8 +433,8 @@ Every BR links to at least one FR; every FR links to a BR.
 | BR-03 Duplicate warning | FR-DUP-01, 02, 03, FR-FIND-02 | - |
 | BR-04 Research and matching | FR-RES-01, 02, 03, FR-MAT-01 to 06, FR-NAV-01, 02, 03 | NFR-PERF-02, NFR-INT-02 |
 | BR-05 Consistent material | FR-BRF-01, 02, 03, FR-EML-01, 02, 04, FR-PIT-01, 02, 03, 05 | NFR-QUAL-01 |
-| BR-06 Member approves; sends logged | FR-ACC-02, 03, 04, 05, 06, 07, FR-CON-01, 02, FR-EML-03, 05, 06 | NFR-SEC-02, 03, 04, NFR-INT-01 |
-| BR-07 Replies and follow-ups | FR-EML-07, FR-TRK-01 to 05, FR-FUP-01 to 06 | NFR-INT-01 |
+| BR-06 Member approves; sends logged | FR-ACC-02, 03, 04, 05, 06, 07, FR-GML-01 to 06, 08, FR-CON-01, 02, FR-EML-03, 05, 06 | NFR-SEC-02, 03, 04, 05, NFR-INT-01 |
+| BR-07 Replies and follow-ups | FR-EML-07, FR-GML-04, 06, 07, 08, FR-TRK-01 to 05, FR-FUP-01 to 06 | NFR-INT-01 |
 | BR-08 Public contacts only | FR-CON-03 to 06 | NFR-PRIV-01, 02, 03 |
 | BR-09 Club knowledge | FR-KB-01 to 04 | NFR-QUAL-01 |
 
