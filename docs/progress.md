@@ -47,6 +47,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 3 — tests for create, version, duplicate check and list — e99722f..c962718 (with each item)
 - stage 3 — New outreach project saves a named project; /status lists projects (for the [Review]) — 92f2775
 - stage 3 — review fixes (stage CHECKs, projects never deleted, email version unique, name length, LinkedIn links) — c962718
+- stage 3 — new company deletes later unsent outputs (FR-NAV-03, Keane's decision) — c31f046, 35576e3
 
 ## Requirement coverage
 
@@ -67,18 +68,19 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-EML-04 | Storage side covered | tools/data.py save_output | tests/tools/test_outputs.py | Refine button in Stage 5 |
 | FR-DUP-01 | Storage side covered | tools/data.py company_key, find_duplicates | tests/tools/test_duplicates.py | Warning in Telegram in Stage 5 |
 | FR-DUP-03 | Storage side covered | tools/data.py set_company, linked_projects; duplicate_link table | tests/tools/test_duplicates.py | Proceed anyway button in Stage 5 |
+| FR-NAV-03 | Storage side covered | tools/data.py set_company, _delete_company_outputs | tests/tools/test_duplicates.py | Back flow in Stage 5; file deletion in Stage 7 |
 | FR-ACC-03 | Storage side covered | send_log table (insert-only), tools/data.py log_send | tests/tools/test_logs.py | Called on send in Stage 8 |
 
 ## Questions for Keane
 
-- Stage 3: the storage skill and the requirements differ; the code follows the requirements. Project has a name and owner (skill had neither); thread state (none, awaiting reply, replied) is kept apart from status (none, meeting set, meeting done, partnered, declined), where the skill mixed them; output kinds are search_round, profile, ranking, brief, email_draft, deck. OK to update the storage-sqlite skill to match?
-- Stage 3: the Data requirements say a changed company or portfolio "deletes later unsent outputs" (FR-NAV-03 "clear"), while the checklist and CLAUDE.md say outputs are "never overwritten". Updates are blocked; deletes are allowed so Stage 5 can clear them. Delete the rows, or keep them and only hide them?
+- Stage 3: remove the project owner (a) or keep it, recorded automatically (b)? The owner appears in FR-MENU-04, FR-DUP-01, FR-ACC-03 (sent by) and FR-MENU-06 (/status filters by user). Then the storage-sqlite skill is updated to match the schema.
 
 - Repo is public: old commit 27b5f79 still contains project.json (your name and a Windows path, no secrets). Keep it, or rewrite history and force-push?
 - Approved deviations from the requirements: MAIL_PROVIDER switch with Gmail as test mailbox; optional model and timing settings; public repo; bot answers only in private chats; "/update status" alias; "mailbox" wording for /setup and /account (approved 2026-12-16). Requirement lines still to add.
 
 ## Notes for later stages
 
+- FR-NAV-03 (Keane, 2026-12-16): a new company is the only case where saved work is deleted. set_company already deletes later outputs, unsent drafts and contacts and clears To/CC. A portfolio change keeps old versions. Stage 7: also delete the project's brief and deck files on a company change. Rule updated in the requirements, workflow, checklist, CLAUDE.md and the storage-sqlite and file-outputs skills.
 - Project names are capped at 100 characters (Keane approved 2026-12-16; not in the requirements yet).
 - Stage 5: portfolios (1-4) and contact helpers are not written yet; validate the 1-4 rule and linkedin.com/in links (also checked in SQL) in the setters. Email drafts: decide whether versions live in the email table, stage_output (email_draft) or both.
 - SQLite calls run on the event loop (fast at this size). Use asyncio.to_thread for heavy reads in the reply check (Stage 8).
