@@ -1,0 +1,96 @@
+"""Live mail test for Keane (Stage 4): sends a REAL email from the Gmail in .env.
+
+    python scripts/try_mail.py send <to-address>
+        Shows the email, asks before sending, then prints its thread ID.
+
+    python scripts/try_mail.py check <thread-id> <to-address> [hours]
+        Prints new messages in that thread ("In the same thread") and separate emails
+        from the same company domain or address ("Separate email (new thread)") from
+        the last `hours` hours (default 24).
+
+Never run by pytest. The app password is read from .env and never printed.
+"""
+
+from __future__ import annotations
+
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from config import ConfigError, load_config
+from tools.mail import (
+    MailAuthError,
+    MailBackend,
+    MailError,
+    OutgoingEmail,
+    ReplyWatch,
+    get_backend,
+)
+
+USAGE = __doc__
+
+
+def send(backend: MailBackend, to: str, ask=input) -> int:
+    email = OutgoingEmail(
+        to=[to],
+        subject="BDBot test email",
+        body="This is a test email from BDBot. Reply to it to test reply tracking.",
+    )
+    print(f"From:    {backend.address}\nTo:      {to}\nSubject: {email.subject}\n")
+    if ask("Send this REAL email now? Type yes to send: ").strip().lower() != "yes":
+        print("Not sent.")
+        return 1
+    sent = backend.send_email(email)
+    print(f"Sent. Message ID: {sent.message_id}")
+    if sent.thread_id:
+        print(f"Thread ID: {sent.thread_id}")
+        print(f"Next: reply to it, then run: python scripts/try_mail.py check {sent.thread_id} {to}")
+    else:
+        print("Gmail has not filed the sent copy yet; run check later with the thread ID from Gmail.")
+    return 0
+
+
+def check(backend: MailBackend, thread_id: str, address: str, hours: float = 24) -> int:
+    watch = ReplyWatch(
+        threads=[thread_id],
+        addresses=[address],
+        since=datetime.now(UTC) - timedelta(hours=hours),
+    )
+    found = backend.check_replies(watch)
+    if not found:
+        print("No replies or separate emails found yet.")
+        return 0
+    for f in found:
+        when = f.message.date.isoformat(timespec="minutes") if f.message.date else "?"
+        print(f"[{f.label}] {when}  from {f.message.sender}  thread {f.message.thread_id}")
+        print(f"    Subject: {f.message.subject}")
+    return 0
+
+
+def main(argv: list[str], ask=input) -> int:
+    if len(argv) < 2 or argv[0] not in ("send", "check"):
+        print(USAGE)
+        return 2
+    try:
+        cfg = load_config()
+        backend = get_backend(cfg)
+        if argv[0] == "send":
+            return send(backend, argv[1], ask)
+        if len(argv) < 3:
+            print(USAGE)
+            return 2
+        hours = float(argv[3]) if len(argv) > 3 else 24
+        return check(backend, argv[1], argv[2], hours)
+    except ConfigError as err:
+        print(f"Settings problem: {err}")
+    except MailAuthError:
+        print("Gmail rejected the app password. Make a new one, put it in .env, try again.")
+    except MailError as err:
+        print(f"Mail problem: {err}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
