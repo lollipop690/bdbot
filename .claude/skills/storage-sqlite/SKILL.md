@@ -46,7 +46,7 @@ Add indexes on `outreach_project(company_key)` and `stage_output(project_id, kin
 ## Rules
 
 - Versioning: saving an output inserts `version = max + 1`. Read the latest with `ORDER BY version DESC LIMIT 1`. Never UPDATE `stage_output`.
-- Back (FR-NAV-02/03): reusing a stage keeps old versions; when the company or portfolios change, mark later outputs stale by moving the project stage back — do not delete rows.
+- Back (FR-NAV-02/03): reusing a stage keeps old versions. A new company is the only case where rows are deleted: `set_company` deletes the project's later outputs (every kind except search_round), unsent email drafts and contacts, and clears To/CC, in one transaction. A portfolio change deletes nothing: the next brief, draft and deck are new versions.
 - Insert-only logs, enforced in SQL:
   ```sql
   CREATE TRIGGER send_log_no_update BEFORE UPDATE ON send_log BEGIN SELECT RAISE(ABORT, 'send_log is insert-only'); END;

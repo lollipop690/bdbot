@@ -45,7 +45,7 @@ If code and requirements disagree, follow the requirements and tell Keane. If a 
 - Only the Telegram IDs in `ALLOWLIST_TELEGRAM_IDS` may use the bot. Check this before every handler (FR-ACC-01).
 - No email is sent without Keane pressing Approve & Send.
 - Contacts come only from public sources. Never scrape LinkedIn; only store links. Never guess email addresses (FR-CON-05, NFR-COMP-01).
-- Stage outputs are versioned; never overwrite. `send_log` and `usage_log` are insert-only.
+- Stage outputs are versioned; never overwrite or delete. The only exception: when a project's company changes, its later unsent outputs (profile, ranking, brief, drafts, deck, contacts, To/CC) are deleted (FR-NAV-03). A portfolio change makes new versions and keeps the old ones. Sent emails, `send_log` and `usage_log` are never changed or deleted.
 - Do not add features, services or dependencies that are not in the requirements without asking.
 
 ## Stack

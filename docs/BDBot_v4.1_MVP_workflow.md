@@ -194,7 +194,7 @@ flowchart TD
 
 Rules for B:
 
-- **Back** (stages 2-5, until the email is sent; also `/back`): return to any earlier stage, 1 to 4. Saved outputs are reused. A new company clears everything after it; new portfolios clear the brief, email draft and deck.
+- **Back** (stages 2-5, until the email is sent; also `/back`): return to any earlier stage, 1 to 4. Saved outputs are reused. A new company deletes everything saved after it (the only time saved work is removed); new portfolios make new versions of the brief, email draft and deck and keep the old ones.
 - **Find contacts** (Contact Finder agent): web search for publicly listed people in relevant roles, each with a source link and LinkedIn link. The owner can redirect the search. The bot never guesses email addresses; the owner picks the contact and confirms To and CC.
 - **Cancel** at any stage: the project is kept, counts in the duplicate check and can be reopened from A.
 

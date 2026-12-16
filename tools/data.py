@@ -134,25 +134,51 @@ def set_company(
 
     `duplicate_of`: earlier projects with the same company, when the user chose Proceed
     anyway; the project gets the duplicate flag and links to them (FR-DUP-03).
+
+    FR-NAV-03: if the project already had a different company, everything saved after
+    stage 1 is deleted in the same transaction (profile, ranking, brief, unsent email
+    drafts, deck, contacts) and To/CC are cleared. This is the only place saved outputs
+    are ever deleted. Search rounds (stage 1) are kept.
     """
     company = " ".join(company.split())
     if not company:
         raise ValueError("company name is empty")
+    key = company_key(company)
     linked = sorted(set(duplicate_of) - {project_id})
     with conn:
-        cur = conn.execute(
+        row = conn.execute(
+            "SELECT company_key FROM outreach_project WHERE id = ?", (project_id,)
+        ).fetchone()
+        if row is None:
+            raise LookupError(f"no project {project_id}")
+        if row["company_key"] is not None and row["company_key"] != key:
+            _delete_company_outputs(conn, project_id)
+        conn.execute(
             "UPDATE outreach_project SET company = ?, company_key = ?, is_duplicate = ?, "
             "updated_at = ? WHERE id = ?",
-            (company, company_key(company), int(bool(linked)), now_utc(), project_id),
+            (company, key, int(bool(linked)), now_utc(), project_id),
         )
-        if cur.rowcount == 0:
-            raise LookupError(f"no project {project_id}")
         conn.execute("DELETE FROM duplicate_link WHERE project_id = ?", (project_id,))
         conn.executemany(
             "INSERT INTO duplicate_link (project_id, linked_project_id) VALUES (?, ?)",
             [(project_id, other) for other in linked],
         )
     return _must_get(conn, project_id)
+
+
+def _delete_company_outputs(conn: sqlite3.Connection, project_id: int) -> None:
+    """Remove the old company's later outputs (FR-NAV-03). Caller holds the transaction.
+
+    Sent emails are never deleted (blocked in SQL); Back is locked once one is sent.
+    """
+    conn.execute(
+        "DELETE FROM stage_output WHERE project_id = ? AND kind != 'search_round'", (project_id,)
+    )
+    conn.execute("DELETE FROM email WHERE project_id = ? AND status != 'sent'", (project_id,))
+    conn.execute("DELETE FROM contact WHERE project_id = ?", (project_id,))
+    conn.execute(
+        "UPDATE outreach_project SET to_json = '[]', cc_json = '[]' WHERE id = ?", (project_id,)
+    )
 
 
 def linked_projects(conn: sqlite3.Connection, project_id: int) -> list[Project]:

@@ -12,6 +12,7 @@ Both builders take plain dicts from the Writer / Deck Builder agents and return 
 - `data/briefs/<project_id>/<company-slug>_brief_v<version>.pdf`
 - `data/decks/<project_id>/<company-slug>_deck_v<version>.pptx`
 - Slug: lowercase, letters/digits/hyphens only. Never overwrite; a new version is a new file.
+- Only exception (FR-NAV-03): when the project's company changes, delete that project's brief and deck files along with its saved outputs.
 
 ## Brief PDF (FR-BRF-01, 02, TR-15)
 

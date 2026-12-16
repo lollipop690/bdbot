@@ -203,7 +203,7 @@ All requirements use "shall" and Must / Should / Could priority. Acceptance crit
 | FR-STS-03 | The system shall never overwrite a user-set status with the thread state. | Must | Given status meeting set, when a reply arrives, then status stays meeting set. | BR-02 |
 | FR-NAV-01 | The system shall offer Back (and /back) on stages 2-5 until the outreach email is sent. | Must | Given the email is sent, when /back is sent, then the bot says earlier stages are locked. | BR-04 |
 | FR-NAV-02 | The system shall reuse saved outputs when going back or resuming. | Must | When the user goes back to stage 3, then the saved ranking is shown without a new AI call. | BR-04 |
-| FR-NAV-03 | The system shall clear all later outputs and the To address when the company changes, and the brief, draft and deck when portfolios change. | Must | Given a new company at stage 1, when stage 2 runs, then a new profile is made. | BR-04 |
+| FR-NAV-03 | The system shall delete all later outputs (profile, ranking, brief, unsent email drafts, deck, contacts) and clear To and CC when the company changes; this is the only case where saved outputs are removed. When portfolios change, the old brief, draft and deck are kept as earlier versions and new versions are made. | Must | Given a new company at stage 1, when stage 2 runs, then a new profile is made and the old company's outputs are gone. Given new portfolios, when stage 4 runs, then brief v2 is made and v1 is kept. | BR-04 |
 | FR-NAV-04 | The system shall offer Cancel at every stage and save the stage the project was at. | Must | When Cancel is pressed at stage 3, then the project is cancelled and kept. | BR-02 |
 | FR-NAV-05 | The system shall reopen a cancelled project at its saved stage with its saved outputs. | Must | When Reopen is pressed, then the project resumes at stage 3 with the saved ranking. | BR-02 |
 
@@ -224,7 +224,7 @@ Six records hold all data; a project is never deleted.
 | --- | --- | --- |
 | user | Telegram user ID, name | Only allowlisted IDs can use the bot; no roles |
 | outreach\_project | id, name, owner, company (empty until chosen), duplicate flag, linked project names, current stage, stage before cancel, thread state, project status, selected portfolios (1-4), To, CC (optional), Outlook conversation ID, last email date, reminder count (0-2), created date | Company not unique; name not unique |
-| stage\_output | project id, type (search round, profile, ranking, brief, email draft, deck), version, content, created date | Every version kept; a changed company or portfolio deletes later unsent outputs |
+| stage\_output | project id, type (search round, profile, ranking, brief, email draft, deck), version, content, created date | Every version kept, never overwritten. Only exception: a changed company deletes the later unsent outputs (FR-NAV-03). A portfolio change keeps old versions |
 | contact | project id, name, role, email (only if published), LinkedIn URL (linkedin.com/in only, optional), source URL, date found | Deleted on request (PDPA) |
 | email | project id, type (outreach, reminder, thank you, answer), version, To, CC, subject, body, sent flag | Sent emails cannot be edited |
 | send\_log | email id, project id, sent by (member), To, CC, sent time | Written on every send; never edited |
