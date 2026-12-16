@@ -1,4 +1,5 @@
 import logging
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -90,8 +91,8 @@ def test_main_logs_config_loaded__TR_13(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(main_mod, "load_config", lambda: cfg)
     monkeypatch.setattr(main_mod, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(main_mod.threading.Event, "wait", lambda self: True)
-    monkeypatch.setattr(main_mod.signal, "signal", lambda *a: None)
+    # Stage 2: main() builds the bot and polls Telegram; stub both (no network).
+    monkeypatch.setattr(main_mod, "build_app", lambda cfg: MagicMock())
     try:
         assert main_mod.main() == 0
         text = read(tmp_path / "bdbot.log")

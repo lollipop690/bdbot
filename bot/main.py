@@ -1,20 +1,27 @@
-"""Start BDBot: load config, set up logging, then run the bot.
+"""Start BDBot: load config, set up logging, then run the Telegram bot.
 
-Stage 1 only loads config and logs "config loaded" (TR-13). The Telegram bot
-itself is added in Stage 2; until then the process waits so the container stays up.
+Local test uses long polling (TR-01); webhooks come with the team rollout.
 """
 
 from __future__ import annotations
 
 import logging
-import signal
 import sys
-import threading
 
-from config import DATA_DIR, ConfigError, load_config
+from telegram import Update
+from telegram.ext import Application
+
+from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
 
 log = logging.getLogger("bdbot")
+
+
+def build_app(cfg: Config) -> Application:
+    """Build the Telegram application with every handler registered."""
+    app = Application.builder().token(cfg.telegram_bot_token).build()
+    app.bot_data["cfg"] = cfg
+    return app
 
 
 def main() -> int:
@@ -34,12 +41,10 @@ def main() -> int:
         len(cfg.allowlist_telegram_ids),
     )
 
-    # Placeholder until Stage 2 starts Telegram polling.
-    stop = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    signal.signal(signal.SIGINT, lambda *_: stop.set())
-    log.info("bot layer not built yet (Stage 2); waiting")
-    stop.wait()
+    app = build_app(cfg)
+    log.info("bot starting (long polling)")
+    # TR-01: long polling. run_polling stops cleanly on SIGINT and SIGTERM (docker stop).
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
     log.info("stopped")
     return 0
 

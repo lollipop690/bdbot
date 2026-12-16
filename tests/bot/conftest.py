@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from cryptography.fernet import Fernet
+
+from config import Config
+
+OWNER_ID = 111
+STRANGER_ID = 999
+
+
+@pytest.fixture
+def cfg() -> Config:
+    """Fake settings: no real token or key."""
+    return Config(
+        telegram_bot_token="123456:TEST-TOKEN",
+        anthropic_api_key="test-anthropic-key",
+        token_encryption_key=Fernet.generate_key().decode(),
+        allowlist_telegram_ids=(OWNER_ID,),
+        mail_provider="gmail",
+        gmail_client_id="id",
+        gmail_client_secret="secret",
+    )
+
+
+@pytest.fixture
+def context(cfg):
+    """A fake handler context with cfg in bot_data and an async bot."""
+    ctx = MagicMock()
+    ctx.bot_data = {"cfg": cfg}
+    ctx.bot = MagicMock()
+    ctx.bot.send_message = AsyncMock()
+    ctx.error = None
+    return ctx
+
+
+def make_message_update(user_id: int | None, text: str = "/start"):
+    """A fake Update for a text message from `user_id` (None: no user)."""
+    update = MagicMock()
+    update.callback_query = None
+    update.effective_user = None if user_id is None else MagicMock(id=user_id)
+    update.effective_chat = MagicMock(id=user_id or 0)
+    message = MagicMock()
+    message.text = text
+    message.reply_text = AsyncMock()
+    update.effective_message = message
+    update.message = message
+    return update
+
+
+def make_callback_update(user_id: int, data: str):
+    """A fake Update for an inline button press from `user_id`."""
+    update = MagicMock()
+    update.effective_user = MagicMock(id=user_id)
+    update.effective_chat = MagicMock(id=user_id)
+    query = MagicMock()
+    query.data = data
+    query.answer = AsyncMock()
+    query.edit_message_text = AsyncMock()
+    query.edit_message_reply_markup = AsyncMock()
+    query.message = MagicMock()
+    query.message.reply_text = AsyncMock()
+    update.callback_query = query
+    update.effective_message = query.message
+    update.message = None
+    return update
