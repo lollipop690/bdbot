@@ -21,6 +21,7 @@ from telegram.ext import (
     filters,
 )
 
+from agents.samples import SampleAgents
 from bot.allowlist import allowlist_guard
 from bot.errors import on_error
 from bot.handlers.account import account_command, setup_command
@@ -72,6 +73,7 @@ def build_app(cfg: Config, db: sqlite3.Connection) -> Application:
     app = Application.builder().token(cfg.telegram_bot_token).post_init(post_init).build()
     app.bot_data["cfg"] = cfg
     app.bot_data["db"] = db  # TR-08: handlers pass it to the orchestrator
+    app.bot_data["agents"] = SampleAgents()  # Stage 6 puts the real agents here
 
     # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
     app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)

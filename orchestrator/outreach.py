@@ -410,6 +410,16 @@ def email_screen(project: Project, draft: Email, intro: str = "") -> Screen:
     )
 
 
+def show_draft(ctx: Ctx, project: Project, draft: Email, intro: str = "") -> Screen:
+    """Show a draft (outreach or follow-up) and record the To/CC it was shown with."""
+    from orchestrator import sending
+
+    draft = data.set_draft_recipients(ctx.conn, draft.id, project.to, project.cc)
+    if draft.kind == "outreach":
+        return email_screen(project, draft, intro)
+    return sending.followup_screen(project, draft, intro)
+
+
 async def outreach_draft(ctx: Ctx, project: Project, intro: str = "") -> Screen:
     """The latest unsent draft if it was made from the current brief and To; otherwise a
     new version (FR-EML-01, FR-NAV-02/03)."""
@@ -430,7 +440,7 @@ async def outreach_draft(ctx: Ctx, project: Project, intro: str = "") -> Screen:
             ctx.conn, project.id, "outreach", made["subject"], made["body"], want
         )
     ctx.open(project.id)
-    return email_screen(project, draft, intro)
+    return show_draft(ctx, project, draft, intro)
 
 
 def draft_or_stale(ctx: Ctx, project: Project, email_id: str) -> Email | None:
@@ -455,8 +465,6 @@ async def on_refine(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]
 
 async def on_refine_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
     """FR-EML-04: a new version from the comment; every version is kept."""
-    from orchestrator import sending
-
     if len(text) > MAX_COMMENT:
         return [screen(TOO_LONG)]
     email = draft_or_stale(ctx, project, str(ctx.pending.get("email_id", "")))
@@ -475,9 +483,7 @@ async def on_refine_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
         {**email.based_on, "comment": text},
     )
     ctx.open(project.id)
-    if new.kind == "outreach":
-        return [email_screen(project, new)]
-    return [sending.followup_screen(project, new)]
+    return [show_draft(ctx, project, new)]
 
 
 # --- Stage 6: Pitch deck ---

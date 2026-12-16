@@ -33,12 +33,12 @@ ALL = frozenset(Stage)
 NOT_CANCELLED = ALL - {S.CANCELLED}
 CHOOSING = frozenset({S.DRAFT, S.FIND})
 BACK_FROM = frozenset({S.RESEARCH, S.MATCH, S.BRIEF, S.EMAIL})
-AFTER_SEND = frozenset({S.PITCH, S.DECK_READY, S.CANCELLED})
 
 Step = Callable[[Ctx, Project, list[str]], Awaitable[list[Screen]]]
 TextStep = Callable[[Ctx, Project, str], Awaitable[list[Screen]]]
 
-# action -> (step, stages where the button works)
+# action -> (step, stages where the button works). Cancelled projects send nothing:
+# Reopen first.
 BUTTONS: dict[str, tuple[Step, frozenset[str]]] = {
     s.HOW: (company.on_how, CHOOSING),
     s.PICK: (company.on_pick, CHOOSING),
@@ -51,8 +51,8 @@ BUTTONS: dict[str, tuple[Step, frozenset[str]]] = {
     s.DONE_PF: (outreach.on_done_portfolios, frozenset({S.MATCH})),
     s.RECIPIENTS: (outreach.on_recipients, frozenset({S.EMAIL})),
     s.CONTACT: (outreach.on_contact, frozenset({S.EMAIL})),
-    s.REFINE_EMAIL: (outreach.on_refine, ALL),  # outreach (stage 5) or a follow-up
-    s.SEND: (sending.on_send, ALL),  # checked by kind inside
+    s.REFINE_EMAIL: (outreach.on_refine, NOT_CANCELLED),  # outreach (stage 5) or a follow-up
+    s.SEND: (sending.on_send, NOT_CANCELLED),  # checked by kind inside
     s.SLIDES: (outreach.on_slides, frozenset({S.PITCH})),
     s.DECK: (outreach.on_deck, frozenset({S.PITCH, S.DECK_READY})),
     s.BACK_ACT: (projects.on_back, BACK_FROM),
@@ -61,10 +61,10 @@ BUTTONS: dict[str, tuple[Step, frozenset[str]]] = {
     s.REOPEN_ACT: (projects.on_reopen, frozenset({S.CANCELLED})),
     s.RESUME_ACT: (projects.on_resume, NOT_CANCELLED),
     s.OPEN: (projects.on_open, ALL),
-    s.FOLLOW_UP: (sending.on_follow_up, ALL),
-    s.FOLLOW_UP_KIND: (sending.on_follow_up_kind, ALL),
-    s.DISCARD_ACT: (sending.on_discard, ALL),
-    s.REDRAFT_ACT: (sending.on_redraft, ALL),
+    s.FOLLOW_UP: (sending.on_follow_up, NOT_CANCELLED),
+    s.FOLLOW_UP_KIND: (sending.on_follow_up_kind, NOT_CANCELLED),
+    s.DISCARD_ACT: (sending.on_discard, NOT_CANCELLED),
+    s.REDRAFT_ACT: (sending.on_redraft, NOT_CANCELLED),
     s.STATUS_PICK: (projects.on_status_pick, ALL),
     s.STATUS_SET: (projects.on_status_set, ALL),
 }
@@ -91,10 +91,10 @@ TEXTS: dict[str, tuple[TextStep, frozenset[str]]] = {
     "to_address": (_address_step("to_address"), frozenset({S.EMAIL})),
     "cc_address": (_address_step("cc_address"), frozenset({S.EMAIL})),
     "contact_focus": (outreach.on_focus_text, frozenset({S.EMAIL})),
-    "refine": (outreach.on_refine_text, ALL),
+    "refine": (outreach.on_refine_text, NOT_CANCELLED),
     "deck_edit": (outreach.on_deck_edit_text, frozenset({S.PITCH, S.DECK_READY})),
-    "thanks_reason": (_followup_step("thank_you"), ALL),
-    "question": (_followup_step("answer"), ALL),
+    "thanks_reason": (_followup_step("thank_you"), NOT_CANCELLED),
+    "question": (_followup_step("answer"), NOT_CANCELLED),
 }
 
 

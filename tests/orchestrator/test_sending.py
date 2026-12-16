@@ -6,6 +6,7 @@ NFR-INT-01, NFR-INT-03, FR-FUP-02 to 06, FR-TRK-03, FR-STS-01 to 03, NFR-SEC-04.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import replace
 
 from orchestrator.screens import RECONNECT_NOTICE
@@ -215,3 +216,69 @@ async def test_other_user_on_allowlist_logged_as_sender__FR_ACC_02(bot, mail):
     bot.user_id = 222
     await bot.press_data("send", p.id, data.latest_email(bot.conn, p.id, "outreach").id)
     assert data.last_send(bot.conn, p.id).sent_by == 222
+
+
+async def test_sent_but_not_saved_never_offers_send_again(bot, mail, monkeypatch):
+    """Review fix: Gmail accepted it but saving failed -> say so, no Send button."""
+    from orchestrator.sending import SENT_NOT_SAVED
+
+    await bot.to_email_draft()
+
+    def broken(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(data, "record_sent", broken)
+    await bot.press("Approve & Send")
+    assert bot.text == SENT_NOT_SAVED and bot.labels() == []
+    assert len(mail.sent) == 1
+
+
+async def test_cancelled_project_sends_no_follow_up(bot, mail):
+    """Review fix: Reopen first; old follow-up buttons are closed on a cancelled project."""
+    from orchestrator.screens import CLOSED
+
+    p = await bot.to_sent()
+    await bot.press_data("fut", p.id, "reminder")
+    send = bot.find("Approve & Send")
+    await bot.command("cancel")
+    await bot.press_data(send.action, *send.args)
+    assert bot.text == CLOSED
+    await bot.press_data("open", p.id)
+    assert bot.labels() == ["Reopen"]
+    assert len(mail.sent) == 1
+
+
+async def test_recipients_changed_since_shown__FR_EML_03(bot, mail):
+    from orchestrator.sending import RECIPIENTS_CHANGED
+
+    p = await bot.to_email_draft()
+    send = bot.find("Approve & Send")
+    data.set_recipients(bot.conn, p.id, ["other@acme.com"], [])
+    await bot.press_data(send.action, *send.args)
+    assert bot.text.startswith(RECIPIENTS_CHANGED) and "To: other@acme.com" in bot.text
+    assert mail.sent == []
+    await bot.press("Approve & Send")  # the draft shown again, now with the new To
+    assert mail.sent[0].to == ["other@acme.com"]
+
+
+async def test_redraft_works_once(bot):
+    from orchestrator.screens import CLOSED
+
+    p = await bot.to_sent()
+    await bot.press_data("fut", p.id, "answer")
+    await bot.type("When?")
+    await bot.press("Discard")
+    redraft = bot.find("Re-draft")
+    await bot.press("Re-draft")
+    await bot.press_data(redraft.action, *redraft.args)
+    assert bot.text == CLOSED
+    assert data.latest_email(bot.conn, p.id, "answer").version == 2
+
+
+def test_status_never_overwritten_by_sends__FR_STS_03(conn):
+    p = data.create_project(conn, "P", 111, "Keane")
+    data.set_status(conn, p.id, "meeting_set", 111, "Keane")
+    for kind in ("outreach", "answer"):
+        e = data.create_email(conn, p.id, kind, "S", "B")
+        data.record_sent(conn, e.id, 111, "Keane", ["a@acme.com"], [], f"<{kind}@x>", "T1")
+        assert data.get_project(conn, p.id).status == "meeting_set"

@@ -155,7 +155,7 @@ def set_company(
 
     FR-NAV-03: if the project already had a different company, everything saved after
     stage 1 is deleted in the same transaction (profile, ranking, brief, unsent email
-    drafts, deck, contacts) and To/CC and the portfolio selection are cleared. This is the only place saved outputs
+    and discarded drafts, deck, contacts) and To/CC and the portfolio selection are cleared. This is the only place saved outputs
     are ever deleted. Search rounds (stage 1) are kept.
     """
     company = " ".join(company.split())
@@ -874,3 +874,16 @@ def shown_keys(conn: sqlite3.Connection, project_id: int) -> set[str]:
         "SELECT company_key FROM shown_company WHERE project_id = ?", (project_id,)
     ).fetchall()
     return {r[0] for r in rows}
+
+
+def set_draft_recipients(
+    conn: sqlite3.Connection, email_id: int, to: list[str], cc: list[str]
+) -> Email:
+    """Record the To/CC a draft was last shown with, so Send can refuse if they changed
+    since (FR-EML-03). Only unsent drafts change; sent emails are blocked in SQL."""
+    with conn:
+        conn.execute(
+            "UPDATE email SET to_json = ?, cc_json = ? WHERE id = ? AND status = 'draft'",
+            (json.dumps(to), json.dumps(cc), email_id),
+        )
+    return _must_get_email(conn, email_id)

@@ -80,7 +80,7 @@ async def on_open(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         rows.append([btn(s.REOPEN, s.REOPEN_ACT, project.id)])
     else:
         rows.append([btn(s.RESUME, s.RESUME_ACT, project.id)])
-    if data.outreach_sent(ctx.conn, project.id):
+    if data.outreach_sent(ctx.conn, project.id) and project.stage != Stage.CANCELLED:
         rows.append([btn(s.SEND_FOLLOW_UP, s.FOLLOW_UP, project.id)])
     return [screen(project_card(ctx, project), *rows)]
 
@@ -134,7 +134,7 @@ async def cancel(ctx: Ctx, project: Project) -> list[Screen]:
     return [
         screen(
             f'"{project.name}" cancelled at stage {label}. It is kept, counts in the duplicate '
-            "check, and replies are still tracked. Reopen it here or later from "
+            "check. Reopen it here or later from "
             "/start > Existing outreach project.",
             [btn(s.REOPEN, s.REOPEN_ACT, project.id)],
             [btn(s.MENU_LABEL, s.MENU, "start")],

@@ -12,7 +12,7 @@ import logging
 from auth import mailbox
 from orchestrator import screens as s
 from orchestrator.context import Ctx
-from orchestrator.outreach import draft_or_stale, email_screen, enter_pitch
+from orchestrator.outreach import draft_or_stale, show_draft
 from orchestrator.screens import Screen, btn, screen
 from orchestrator.stages import Stage
 from storage.models import Email, Project
@@ -43,6 +43,16 @@ UNAVAILABLE = (
     "Not sent: Gmail could not be reached or is limiting sending right now. "
     "Your draft is kept. Try Approve & Send again later."
 )  # NFR-INT-03
+RECIPIENTS_CHANGED = (
+    "Not sent: To or CC changed since this draft was shown. Check the draft below, "
+    "then press Approve & Send again."
+)
+SENT_NOT_SAVED = (
+    "The email was sent, but the bot could not save that it was sent. "
+    "Do not press Approve & Send again. Check Sent Mail in Gmail and the bot log."
+)
+# Stage 8 builds the 15-minute reply check; until then nothing reads replies.
+TRACKING_NOTE = "Replies are not checked yet: the reply check comes in a later build stage."
 FAILED = "Not sent: something went wrong with Gmail. Your draft is kept. Try again later."
 NO_RECIPIENTS = "Add a To address first: press Edit To / CC."
 MAX_REMINDERS_TEXT = (
@@ -153,7 +163,7 @@ async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> li
         {"input": given},
     )
     ctx.open(project.id)
-    return [followup_screen(project, draft)]
+    return [show_draft(ctx, project, draft)]
 
 
 async def on_followup_text(ctx: Ctx, project: Project, text: str, kind: str) -> list[Screen]:
@@ -181,12 +191,45 @@ async def on_redraft(ctx: Ctx, project: Project, args: list[str]) -> list[Screen
         return [screen(s.STALE)]
     if email is None or email.project_id != project.id or email.kind == "outreach":
         return [screen(s.STALE)]
+    latest = data.latest_email(ctx.conn, project.id, email.kind)
+    if email.status != "discarded" or latest is None or latest.id != email.id:
+        return [screen(s.CLOSED)]  # Re-draft works once, on the latest discarded draft
     if email.kind == "reminder" and project.reminder_count >= data.MAX_REMINDERS:
         return [screen(MAX_REMINDERS_TEXT)]
     return await make_followup(ctx, project, email.kind, email.based_on.get("input", ""))
 
 
 # --- Approve & Send ---
+
+
+def _record(
+    ctx: Ctx, project: Project, email: Email, message_id: str, thread_id: str | None, outreach: bool
+) -> bool:
+    """Save the send (tried twice). False if it could not be saved: the email went out,
+    so the caller must say so and not offer Send again."""
+    for attempt in (1, 2):
+        try:
+            data.record_sent(
+                ctx.conn,
+                email.id,
+                ctx.user_id,
+                ctx.user_name,
+                project.to,
+                project.cc,
+                message_id,
+                thread_id,
+                Stage.PITCH if outreach else None,
+            )
+            return True
+        except Exception:
+            log.exception(
+                "email %s sent (message %s) but saving it failed, attempt %d",
+                email.id,
+                message_id,
+                attempt,
+            )
+    return False
+
 
 
 def _headers(ctx: Ctx, project: Project, kind: str) -> tuple[str | None, list[str], str | None]:
@@ -217,9 +260,7 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     outreach = email.kind == "outreach"
 
     def again(intro: str) -> list[Screen]:
-        if outreach:
-            return [email_screen(project, email, intro)]
-        return [followup_screen(project, email, intro)]
+        return [show_draft(ctx, project, email, intro)]
 
     if outreach and project.stage != Stage.EMAIL:
         return [screen(s.CLOSED)]
@@ -229,6 +270,8 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         return [screen(MAX_REMINDERS_TEXT)]
     if not project.to:
         return again(NO_RECIPIENTS)
+    if (email.to, email.cc) != (project.to, project.cc):  # FR-EML-03: send what was shown
+        return again(RECIPIENTS_CHANGED)
     if not mailbox.mailbox_ready(ctx.conn, ctx.cfg):
         return again(NOT_CONNECTED)  # FR-ACC-04 / FR-GML-01: blocked until /setup works
 
@@ -243,7 +286,10 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         in_reply_to=in_reply_to,
         references=references,
     )
-    await ctx.say(SENDING)
+    try:
+        await ctx.say(SENDING)
+    except Exception:  # a failed notice must not stop or confuse the send
+        log.warning("could not show the sending notice", exc_info=True)
     try:
         sent = await mailbox.send(ctx.conn, ctx.cfg, message, backend_factory=ctx.mail_factory)
     except RecipientNotAllowed as err:  # FR-GML-05: name the address
@@ -264,17 +310,8 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         log.exception("send failed")
         return again(FAILED)
 
-    data.record_sent(
-        ctx.conn,
-        email.id,
-        ctx.user_id,
-        ctx.user_name,
-        project.to,
-        project.cc,
-        sent.message_id,
-        sent.thread_id,
-        Stage.PITCH if outreach else None,
-    )
+    if not _record(ctx, project, email, sent.message_id, sent.thread_id, outreach):
+        return [screen(SENT_NOT_SAVED)]
     record = data.last_send(ctx.conn, project.id)
     lines = [
         f'Sent: "{email.subject}"',
@@ -283,7 +320,7 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     ]
     if sent.refused:
         lines.append(f"Gmail would not deliver to: {', '.join(sent.refused)}.")
-    lines.append("Reply tracking is on for this project.")
+    lines.append(TRACKING_NOTE)
     if outreach:
         lines.append("\nDraft slides now?")
         return [
@@ -299,4 +336,3 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     return [screen("\n".join(x for x in lines if x), [btn(s.MENU_LABEL, s.MENU, "start")])]
 
 
-__all__ = ["enter_pitch", "followup_screen", "on_send"]
