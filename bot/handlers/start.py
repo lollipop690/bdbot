@@ -7,7 +7,7 @@ from telegram.ext import ContextTypes
 
 from bot.keyboards import start_menu
 
-START_TEXT = "New or existing outreach project?"
+START_TEXT = "New or existing project?"  # workflow doc wording
 
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+
 from telegram import Update
 from telegram.ext import ContextTypes
 
@@ -12,7 +14,10 @@ def not_ready_text(command: str) -> str:
     return f"{command} is not ready yet; it comes in a later build stage. {NEXT_STEP}"
 
 
-def not_ready(command: str):
+Handler = Callable[[Update, ContextTypes.DEFAULT_TYPE], Awaitable[None]]
+
+
+def not_ready(command: str) -> Handler:
     """A handler that says `command` is not built yet (placeholder until its stage)."""
 
     async def handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

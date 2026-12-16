@@ -42,7 +42,7 @@ def make_message_update(user_id: int | None, text: str = "/start"):
     update = MagicMock(spec=Update)
     update.callback_query = None
     update.effective_user = None if user_id is None else MagicMock(id=user_id)
-    update.effective_chat = MagicMock(id=user_id or 0)
+    update.effective_chat = MagicMock(id=user_id or 0, type="private")
     message = MagicMock()
     message.text = text
     message.reply_text = AsyncMock()
@@ -55,7 +55,7 @@ def make_callback_update(user_id: int, data: str):
     """A fake Update for an inline button press from `user_id`."""
     update = MagicMock(spec=Update)
     update.effective_user = MagicMock(id=user_id)
-    update.effective_chat = MagicMock(id=user_id)
+    update.effective_chat = MagicMock(id=user_id, type="private")
     query = MagicMock()
     query.data = data
     query.answer = AsyncMock()
@@ -84,7 +84,7 @@ def offline_app(cfg):
     return app
 
 
-def message_update(app, user_id: int, text: str):
+def message_update(app, user_id: int, text: str, chat_type: str = "private"):
     """A real Update for a private text message (commands get a bot_command entity)."""
     entities = []
     if text.startswith("/"):
@@ -94,7 +94,7 @@ def message_update(app, user_id: int, text: str):
         "message": {
             "message_id": 1,
             "date": 0,
-            "chat": {"id": user_id, "type": "private"},
+            "chat": {"id": user_id if chat_type == "private" else -100, "type": chat_type},
             "from": {"id": user_id, "is_bot": False, "first_name": "X"},
             "text": text,
             "entities": entities,

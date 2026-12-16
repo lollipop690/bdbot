@@ -9,6 +9,7 @@ import logging
 import sys
 
 from telegram import BotCommand, Update
+from telegram.error import TelegramError
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -33,6 +34,8 @@ from log_setup import setup_logging
 
 log = logging.getLogger("bdbot")
 
+ALLOWED_UPDATES = [Update.MESSAGE, Update.CALLBACK_QUERY]
+
 # TR-14: the command menu shown in Telegram, in this order (wording from the workflow doc).
 COMMANDS: tuple[tuple[str, str], ...] = (
     ("setup", "Register the bot and connect your mailbox"),
@@ -47,8 +50,19 @@ COMMANDS: tuple[tuple[str, str], ...] = (
 
 async def post_init(app: Application) -> None:
     """Register the command list in Telegram once the bot has started (TR-14)."""
-    await app.bot.set_my_commands([BotCommand(name, text) for name, text in COMMANDS])
-    log.info("commands registered in Telegram")
+    try:
+        await app.bot.set_my_commands([BotCommand(name, text) for name, text in COMMANDS])
+        log.info("commands registered in Telegram")
+    except TelegramError:
+        # The commands still work when typed; the menu is set again on the next start.
+        log.warning("could not register the command menu in Telegram", exc_info=True)
+
+
+async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.effective_message.reply_text(
+        "I do not know that command. Tap the menu button to see the commands, "
+        "or send /start to open the menu."
+    )
 
 
 def build_app(cfg: Config) -> Application:
@@ -79,13 +93,6 @@ def build_app(cfg: Config) -> Application:
     return app
 
 
-async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text(
-        "I do not know that command. Tap the menu button to see the commands, "
-        "or send /start to open the menu."
-    )
-
-
 def main() -> int:
     try:
         cfg = load_config()
@@ -106,7 +113,8 @@ def main() -> int:
     app = build_app(cfg)
     log.info("bot starting (long polling)")
     # TR-01: long polling. run_polling stops cleanly on SIGINT and SIGTERM (docker stop).
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    # Only messages and button presses: no edited messages, inline queries or polls.
+    app.run_polling(allowed_updates=ALLOWED_UPDATES)
     log.info("stopped")
     return 0
 

@@ -19,7 +19,7 @@ def test_main_runs_long_polling__TR_01(cfg, tmp_path):
         patch.object(Application, "run_polling") as run_polling,
     ):
         assert bot_main.main() == 0
-    run_polling.assert_called_once()
+    run_polling.assert_called_once_with(allowed_updates=["message", "callback_query"])
 
 
 def test_main_stops_on_missing_config(capsys):

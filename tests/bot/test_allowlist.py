@@ -86,3 +86,22 @@ async def test_guard_runs_before_every_handler__NFR_SEC_02(cfg, user_id, handler
         assert texts == [REFUSAL]  # the refusal and nothing else
     else:
         assert REFUSAL not in texts
+
+
+async def test_owner_in_group_ignored__NFR_SEC_02(context):
+    """Private chats only: even the owner gets no reply in a group."""
+    update = make_message_update(OWNER_ID)
+    update.effective_chat.type = "group"
+    with pytest.raises(ApplicationHandlerStop):
+        await allowlist_guard(update, context)
+    update.effective_message.reply_text.assert_not_called()
+
+
+async def test_group_update_reaches_no_handler__NFR_SEC_02(cfg):
+    app = offline_app(cfg)
+    reached = AsyncMock()
+    app.add_handler(MessageHandler(filters.ALL, reached), group=1)
+    with patch.object(ExtBot, "send_message", new_callable=AsyncMock) as send:
+        await app.process_update(message_update(app, OWNER_ID, "/start", chat_type="supergroup"))
+    reached.assert_not_called()
+    send.assert_not_called()
