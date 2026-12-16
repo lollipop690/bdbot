@@ -176,9 +176,8 @@ def test_new_company_leaves_other_projects_alone(conn):
     assert len(_kinds(conn, b.id)) == 7
 
 
-def test_sent_email_blocks_company_change(conn):
-    """Back is locked after sending (FR-NAV-01); the database refuses too, and nothing changes."""
-
+def test_company_change_keeps_sent_emails__FR_NAV_03(conn):
+    """Sent emails are never deleted. (Back is locked after sending anyway: FR-NAV-01.)"""
     p = create_project(conn, "P", OWNER, "Keane")
     set_company(conn, p.id, "GXS Bank")
     _fill(conn, p.id)
@@ -190,6 +189,7 @@ def test_sent_email_blocks_company_change(conn):
     )
     conn.commit()
     p2 = set_company(conn, p.id, "Equinix")
-    # The unsent draft is gone, the sent email stays.
-    assert conn.execute("SELECT status FROM email WHERE project_id = ?", (p.id,)).fetchall()[0][0] == "sent"
+    # The unsent draft is gone; the sent email stays.
+    rows = conn.execute("SELECT status FROM email WHERE project_id = ?", (p.id,)).fetchall()
+    assert [r[0] for r in rows] == ["sent"]
     assert p2.company == "Equinix"
