@@ -2,7 +2,7 @@
 
 15 Dec 2026 · Draft for team review
 
-BDBot v4 removes the lead role and lead approval: the member who runs a project reviews, approves and sends every email. Version 4.1 is a proof of concept for personal use, deployed on a Raspberry Pi at home, and designed so that it can later scale to the whole team. This document holds 9 business, 74 functional, 25 non-functional and 16 technical requirements. All earlier open questions are now settled as requirements (FR-ACC-04, 07, FR-FIND-05, FR-MAT-05, FR-BRF-02, FR-TRK-01, 04, FR-FUP-01, 02, FR-KB-01, 04, NFR-SCAL-02, NFR-COST-01, NFR-COMP-02, NFR-INT-03, TR-05, TR-16). It also describes the technical architecture of the Telegram bot and the external tools it needs.
+BDBot v4 removes the lead role and lead approval: the member who runs a project reviews, approves and sends every email. Version 4.1 is a proof of concept for personal use, deployed on a Raspberry Pi at home, and designed so that it can later scale to the whole team. This document holds 9 business, 76 functional, 25 non-functional and 16 technical requirements. All earlier open questions are now settled as requirements (FR-ACC-04, 07, FR-FIND-05, FR-MAT-05, FR-BRF-02, FR-TRK-01, 04, FR-FUP-01, 02, FR-KB-01, 04, NFR-SCAL-02, NFR-COST-01, NFR-COMP-02, NFR-INT-03, TR-05, TR-16). It also describes the technical architecture of the Telegram bot and the external tools it needs.
 
 ## Document info
 
@@ -113,6 +113,7 @@ The bot uses the owner's Gmail through SMTP and IMAP with an app password until 
 | FR-MENU-04 | The system shall list projects with name, company, stage, thread state, status and owner. | Must | When the user picks Existing, then up to 8 latest projects are listed with those fields. | BR-02 |
 | FR-MENU-05 | The system shall offer Resume, Reopen (cancelled projects) and Send follow-up (after the outreach email is sent) on an opened project. | Must | Given a project at stage 4, when opened, then Resume continues at stage 4 with saved outputs. | BR-02 |
 | FR-MENU-06 | The system shall list the user's projects with stage and status on /status. | Should | Given no projects, when /status is sent, then the bot says there are none. | BR-02 |
+| FR-MENU-07 | The system shall offer Documents on an opened project, listing everything saved (search results, company profile, ranking, brief, outreach and follow-up emails with their state, deck with agenda and talking points, and from Stage 7 the brief PDF, deck .pptx and meeting notes PDF); it shows the latest version and lists older versions on request, read-only. | Must | Given brief v1 and v2, when Documents > Brief is pressed, then v2 is shown and Older versions lists v1 and v2; viewing never changes the project's stage. | BR-02, BR-05 |
 
 ### Duplicate check (DUP)
 
@@ -191,6 +192,7 @@ The bot uses the owner's Gmail through SMTP and IMAP with an app password until 
 | FR-PIT-03 | The system shall let the user download the deck as .pptx, falling back to a text outline. | Should | Given the .pptx library fails, when Download is pressed, then an outline file is offered. | BR-05 |
 | FR-PIT-04 | The system shall save the deck on Approve and keep the project open. | Must | When Approve is pressed, then the project stays listed and trackable. | BR-02 |
 | FR-PIT-05 | The system shall let the user start stage 6 later from Existing. | Must | Given Later was chosen, when the project is resumed, then stage 6 runs. | BR-05 |
+| FR-PIT-06 | The system shall let the user download a meeting notes PDF, separate from the .pptx, with the meeting agenda, the talking points and what each slide covers, from stage 6 and from Documents; it is saved under data/decks/<project>/ with the deck version it was made from. | Must | When Meeting notes PDF is pressed at stage 6, then the PDF arrives in the chat with the agenda, talking points and one section per slide; if building it fails, the bot says so. | BR-05 |
 
 ### Reply tracking (TRK)
 
@@ -429,10 +431,10 @@ Every BR links to at least one FR; every FR links to a BR.
 | BR | FR | NFR |
 | --- | --- | --- |
 | BR-01 Find companies | FR-MENU-03, FR-FIND-01, 03, 04, 05 | NFR-PERF-02 |
-| BR-02 One record per outreach | FR-ACC-01, 02, FR-MENU-01, 02, 04, 05, 06, FR-PIT-04, FR-STS-01, 02, 03, FR-NAV-04, 05 | NFR-AVAIL-01, 02, NFR-DATA-01 |
+| BR-02 One record per outreach | FR-ACC-01, 02, FR-MENU-01, 02, 04, 05, 06, 07, FR-PIT-04, FR-STS-01, 02, 03, FR-NAV-04, 05 | NFR-AVAIL-01, 02, NFR-DATA-01 |
 | BR-03 Duplicate warning | FR-DUP-01, 02, 03, FR-FIND-02 | - |
 | BR-04 Research and matching | FR-RES-01, 02, 03, FR-MAT-01 to 06, FR-NAV-01, 02, 03 | NFR-PERF-02, NFR-INT-02 |
-| BR-05 Consistent material | FR-BRF-01, 02, 03, FR-EML-01, 02, 04, FR-PIT-01, 02, 03, 05 | NFR-QUAL-01 |
+| BR-05 Consistent material | FR-BRF-01, 02, 03, FR-EML-01, 02, 04, FR-PIT-01, 02, 03, 05, 06 | NFR-QUAL-01 |
 | BR-06 Member approves; sends logged | FR-ACC-02, 03, 04, 05, 06, 07, FR-GML-01 to 06, 08, FR-CON-01, 02, FR-EML-03, 05, 06 | NFR-SEC-02, 03, 04, 05, NFR-INT-01 |
 | BR-07 Replies and follow-ups | FR-EML-07, FR-GML-04, 06, 07, 08, FR-TRK-01 to 05, FR-FUP-01 to 06 | NFR-INT-01 |
 | BR-08 Public contacts only | FR-CON-03 to 06 | NFR-PRIV-01, 02, 03 |

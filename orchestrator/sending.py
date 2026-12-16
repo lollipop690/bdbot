@@ -231,7 +231,6 @@ def _record(
     return False
 
 
-
 def _headers(ctx: Ctx, project: Project, kind: str) -> tuple[str | None, list[str], str | None]:
     """(In-Reply-To, References, thread) that keep a follow-up in its one thread (FR-GML-08).
 
@@ -334,5 +333,3 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         ]
     ctx.open(project.id)
     return [screen("\n".join(x for x in lines if x), [btn(s.MENU_LABEL, s.MENU, "start")])]
-
-

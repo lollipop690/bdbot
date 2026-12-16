@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from orchestrator import company, outreach, projects, sending
+from orchestrator import company, documents, outreach, projects, sending
 from orchestrator import screens as s
 from orchestrator.context import Ctx
 from orchestrator.screens import Screen, screen
@@ -67,6 +67,9 @@ BUTTONS: dict[str, tuple[Step, frozenset[str]]] = {
     s.REDRAFT_ACT: (sending.on_redraft, NOT_CANCELLED),
     s.STATUS_PICK: (projects.on_status_pick, ALL),
     s.STATUS_SET: (projects.on_status_set, ALL),
+    s.DOCS: (documents.on_documents, ALL),  # FR-MENU-07: read-only
+    s.DOC: (documents.on_document, ALL),
+    s.DOC_VERSIONS: (documents.on_versions, ALL),
 }
 
 

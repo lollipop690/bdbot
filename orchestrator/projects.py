@@ -72,7 +72,8 @@ async def show_existing(ctx: Ctx) -> list[Screen]:
 
 
 async def on_open(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
-    """FR-MENU-05: Resume, Reopen (cancelled), Send follow-up (after the email is sent).
+    """FR-MENU-05: Resume, Reopen (cancelled), Send follow-up (after the email is sent);
+    FR-MENU-07: Documents when anything is saved.
     No Update status button (FR-STS-01)."""
     ctx.open(project.id)
     rows = []
@@ -82,6 +83,8 @@ async def on_open(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         rows.append([btn(s.RESUME, s.RESUME_ACT, project.id)])
     if data.outreach_sent(ctx.conn, project.id) and project.stage != Stage.CANCELLED:
         rows.append([btn(s.SEND_FOLLOW_UP, s.FOLLOW_UP, project.id)])
+    if data.document_counts(ctx.conn, project.id):  # FR-MENU-07
+        rows.append([btn(s.DOCUMENTS, s.DOCS, project.id)])
     return [screen(project_card(ctx, project), *rows)]
 
 

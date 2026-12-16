@@ -53,6 +53,10 @@ REDRAFT = "Re-draft"  # FR-FUP-06
 BACK_TO_MENU = "No, back to menu"
 MENU_LABEL = "Menu"
 DRAFT_THANK_YOU = "Draft thank-you"  # FR-FUP-04
+DOCUMENTS = "Documents"  # FR-MENU-07
+OLDER_VERSIONS = "Older versions"
+BACK_TO_DOCUMENTS = "Back to documents"
+BACK_TO_PROJECT = "Back to project"
 OTHER_PROJECT = "Other project"
 RECONNECT = "Reconnect"  # FR-GML-03, FR-GML-04
 DISCONNECT = "Disconnect"  # FR-GML-03
@@ -88,6 +92,9 @@ REDRAFT_ACT = "fre"  # <pid> <email id>
 STATUS_SET = "st"  # <pid> <status>
 STATUS_PICK = "stp"  # <pid>
 STATUS_LIST = "stl"
+DOCS = "docs"  # <pid>
+DOC = "doc"  # <pid> <kind> [version]
+DOC_VERSIONS = "docv"  # <pid> <kind>
 
 
 @dataclass(frozen=True)

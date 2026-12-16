@@ -244,7 +244,7 @@ async def test_cancelled_project_sends_no_follow_up(bot, mail):
     await bot.press_data(send.action, *send.args)
     assert bot.text == CLOSED
     await bot.press_data("open", p.id)
-    assert bot.labels() == ["Reopen"]
+    assert bot.labels() == ["Reopen", "Documents"]
     assert len(mail.sent) == 1
 
 

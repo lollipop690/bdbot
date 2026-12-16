@@ -180,6 +180,7 @@ Build the full flow first with fixed sample outputs, like the MVP, so you can te
 - [ ] [Agent] Add Cancel at every stage and Reopen at the saved stage (FR-NAV-04, 05).
 - [ ] [Agent] Add Existing outreach project: Resume, Reopen, Send follow-up (FR-MENU-04, 05).
 - [ ] [Agent] Add `/update_status` as the only way to set meeting set, meeting done, partnered, declined (FR-STS-01 to 03).
+- [ ] [Agent] Add Documents on an opened project: everything saved, latest version first, older versions on request, read-only (FR-MENU-07).
 - [ ] [Agent] Write tests for the stage moves.
 - [ ] [Review] Click through every path in BDBot_v4.1_MVP_workflow.md in Telegram and list anything that differs.
 
@@ -209,6 +210,8 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 - [ ] [Agent] Build the brief PDF with ReportLab; save it in `data/briefs/<project>/` and send it in Telegram (FR-BRF-02, TR-15).
 - [ ] [You] Add your club deck template to `templates/club_deck.pptx`.
 - [ ] [Agent] Build the deck with python-pptx from the template; save it in `data/decks/<project>/` and send it in Telegram (FR-PIT-03).
+- [ ] [Agent] Build the meeting notes PDF (agenda, talking points, what each slide covers) with ReportLab; save it in `data/decks/<project>/`; Meeting notes PDF button at stage 6 and under Documents (FR-PIT-06).
+- [ ] [Agent] Add the brief PDF, deck .pptx and meeting notes PDF to Documents (FR-MENU-07).
 - [ ] [Review] Open the PDF and the deck on your phone and laptop.
 
 **Done when:** both files arrive in Telegram and are saved under `data/`.

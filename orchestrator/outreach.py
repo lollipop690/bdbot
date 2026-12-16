@@ -60,7 +60,8 @@ def _with_intro(intro: str, text: str) -> str:
 # --- Stage 2: Research ---
 
 
-def research_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
+def profile_text(project: Project, out: StageOutput) -> str:
+    """The company profile (FR-RES-01, 02), also shown read-only under Documents."""
     p = out.content
     sources = "\n".join(f"  - {x['fact']}: {x['url']}" for x in p.get("sources", []))
     check = s.items(p.get("check_these"))
@@ -77,8 +78,12 @@ def research_screen(project: Project, out: StageOutput, intro: str = "") -> Scre
     )
     if p.get("note"):
         text += f"\nNote: {p['note']}"
+    return text
+
+
+def research_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
     return screen(
-        _with_intro(intro, text),
+        _with_intro(intro, profile_text(project, out)),
         [btn(s.CONTINUE, s.NEXT, project.id, Stage.RESEARCH)],  # FR-RES-03
         _nav_row(project),
     )
@@ -103,17 +108,24 @@ def sorted_scores(ranking: dict) -> list[dict]:
     return sorted(scores, key=lambda x: (-x["score"], order.get(x["portfolio"], 9)))
 
 
-def ranking_screen(
-    project: Project, out: StageOutput, intro: str = "", edit: bool = False
-) -> Screen:
+def ranking_lines(project: Project, out: StageOutput) -> list[str]:
+    """The portfolio scores, high to low, selected ones marked (FR-MAT-01, 02, 05)."""
     scores = sorted_scores(out.content)
     lines = [f"Stage 3: Match. Portfolio fit for {project.company}:"]
     for x in scores:
         mark = "✅" if x["portfolio"] in project.portfolios else "▫️"
         lines.append(f"{mark} {x['portfolio']} {x['score']}%: {x['reason']}")
-    low = not any(x["score"] >= MIN_FIT for x in scores)
-    if low:
+    if not any(x["score"] >= MIN_FIT for x in scores):
         lines.append(f"\n{NO_SUITABLE}")
+    return lines
+
+
+def ranking_screen(
+    project: Project, out: StageOutput, intro: str = "", edit: bool = False
+) -> Screen:
+    scores = sorted_scores(out.content)
+    lines = ranking_lines(project, out)
+    low = not any(x["score"] >= MIN_FIT for x in scores)
     chosen = ", ".join(project.portfolios) or "none"
     lines.append(f"\nSelected: {chosen}. Approve the selection, or Edit to add or remove.")
     lines.append("You can also type a question, e.g. Why not Projects?")  # FR-MAT-06
@@ -191,7 +203,8 @@ async def on_ranking_question(ctx: Ctx, project: Project, text: str) -> list[Scr
 # --- Stage 4: Brief ---
 
 
-def brief_screen(project: Project, out: StageOutput) -> Screen:
+def brief_text(project: Project, out: StageOutput) -> str:
+    """The one-page brief (FR-BRF-01), also shown read-only under Documents."""
     b = out.content
     align = "\n".join(f"  - {a['portfolio']}: {a['how']}" for a in b.get("alignment", []))
     text = (
@@ -206,6 +219,11 @@ def brief_screen(project: Project, out: StageOutput) -> Screen:
         text += "\n\nEarlier versions are kept."
     if b.get("note"):
         text += f"\nNote: {b['note']}"
+    return text
+
+
+def brief_screen(project: Project, out: StageOutput) -> Screen:
+    text = brief_text(project, out)
     text += "\nThe PDF comes in a later build stage. Press Understand to go on."
     return screen(
         text,
@@ -499,7 +517,8 @@ def named_slides(text: str, count: int) -> list[int]:
     return sorted(n for n in found if 1 <= n <= count)
 
 
-def deck_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
+def deck_text(project: Project, out: StageOutput) -> str:
+    """Slides, agenda and talking points (FR-PIT-01), also shown under Documents."""
     d = out.content
     lines = [f"Stage 6: Pitch deck (version {out.version}). {project.company}\n"]
     for sl in d.get("slides", []):
@@ -513,9 +532,13 @@ def deck_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
         lines.append(f"\nChanged slides: {', '.join(map(str, d.get('changed_slides', [])))}")
     if d.get("note"):
         lines.append(f"Note: {d['note']}")
-    lines.append("The .pptx file comes in a later build stage.")
+    return "\n".join(lines)
+
+
+def deck_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
+    text = deck_text(project, out) + "\nThe .pptx file comes in a later build stage."
     return screen(
-        _with_intro(intro, "\n".join(lines)),
+        _with_intro(intro, text),
         [btn(s.APPROVE, s.DECK, project.id, "ok"), btn(s.EDIT, s.DECK, project.id, "edit")],
         [btn(s.CANCEL, s.CANCEL_ACT, project.id)],
     )

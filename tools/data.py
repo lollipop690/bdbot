@@ -887,3 +887,50 @@ def set_draft_recipients(
             (json.dumps(to), json.dumps(cc), email_id),
         )
     return _must_get_email(conn, email_id)
+
+
+# --- Documents view: everything saved for a project (FR-MENU-07) ---
+
+
+def list_emails(conn: sqlite3.Connection, project_id: int, kind: str) -> list[Email]:
+    """Every version of `kind` for the project, oldest first (drafts, sent, discarded)."""
+    rows = conn.execute(
+        "SELECT * FROM email WHERE project_id = ? AND kind = ? ORDER BY version",
+        (project_id, kind),
+    ).fetchall()
+    return [Email.from_row(r) for r in rows]
+
+
+def send_record(conn: sqlite3.Connection, email_id: int) -> SendRecord | None:
+    """Who sent this email and when (FR-ACC-03)."""
+    row = conn.execute(
+        "SELECT s.*, u.name AS sent_by_name FROM send_log s JOIN user u "
+        "ON u.telegram_id = s.sent_by WHERE s.email_id = ? ORDER BY s.id LIMIT 1",
+        (email_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return SendRecord(
+        row["email_id"],
+        row["sent_by"],
+        row["sent_by_name"],
+        json.loads(row["to_json"]),
+        json.loads(row["cc_json"]),
+        row["subject"],
+        row["sent_at"],
+    )
+
+
+def document_counts(conn: sqlite3.Connection, project_id: int) -> dict[str, int]:
+    """How many versions of each saved output and email kind the project has (0 left out)."""
+    counts: dict[str, int] = {}
+    for kind, n in conn.execute(
+        "SELECT kind, COUNT(*) FROM stage_output WHERE project_id = ? GROUP BY kind",
+        (project_id,),
+    ):
+        counts[kind] = n
+    for kind, n in conn.execute(
+        "SELECT kind, COUNT(*) FROM email WHERE project_id = ? GROUP BY kind", (project_id,)
+    ):
+        counts[kind] = n
+    return counts

@@ -166,7 +166,7 @@ async def test_existing_lists_up_to_8_with_fields__FR_MENU_04(bot, conn):
 async def test_open_offers_resume_and_follow_up__FR_MENU_05(bot):
     p = await bot.to_sent()
     await bot.press_data("open", p.id)
-    assert bot.labels() == ["Resume", "Send follow-up"]
+    assert bot.labels() == ["Resume", "Send follow-up", "Documents"]
     assert "Last email sent by Keane on" in bot.text
 
 
@@ -176,7 +176,7 @@ async def test_resume_at_stage_4_with_saved_brief__FR_MENU_05(bot, agents):
     calls = list(agents.calls)
     await bot.press_data("menu", "existing")
     await bot.press("1. P")
-    assert bot.labels() == ["Resume"]
+    assert bot.labels() == ["Resume", "Documents"]
     await bot.press("Resume")
     assert "Stage 4: Brief (version 1)" in bot.text
     assert agents.calls == calls
@@ -187,7 +187,7 @@ async def test_open_cancelled_offers_reopen__FR_MENU_05(bot):
     p = await bot.to_research()
     await bot.command("cancel")
     await bot.press_data("open", p.id)
-    assert bot.labels() == ["Reopen"]
+    assert bot.labels() == ["Reopen", "Documents"]
     assert "Stage: Cancelled (at 2 Research)" in bot.text
 
 

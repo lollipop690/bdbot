@@ -204,11 +204,12 @@ Rules for B:
 1. List outreach projects → **Resume, reopen or follow up?**
    - **Resume / reopen:** continue at the current stage, or reopen a cancelled project where it stopped (stage 6 goes to C).
    - **Follow up:** send a follow-up in the same conversation: reminder, thank you or answer a query. Discard → re-draft or back to the menu.
-2. `/update_status` (command only): meeting set, meeting done, partnered, declined. Meeting done offers a thank-you email.
+2. **Documents** (on an opened project, when anything is saved): everything saved for the project, read-only. Each shows its latest version; Older versions lists the rest. From Stage 7 the brief PDF, deck .pptx and meeting notes PDF are here too.
+3. `/update_status` (command only): meeting set, meeting done, partnered, declined. Meeting done offers a thank-you email.
 
 ### C: Stage 6, reply tracking and follow-ups
 
-1. **Stage 6:** build the deck, agenda and talking points → **Approve or Edit?** Edit changes only the named slides.
+1. **Stage 6:** build the deck, agenda and talking points → **Approve or Edit?** Edit changes only the named slides. **Meeting notes PDF** downloads a separate PDF with the agenda, talking points and what each slide covers (Stage 7).
 2. Approve → the deck is saved and the project stays open for tracking.
 3. The bot checks each Outlook conversation for replies every 15 minutes (paused if the sign-in expired). **Reply received?**
    - **Yes:** message the owner (thread: replied); the owner can answer their query; tracking continues for every new reply, also on cancelled projects.
