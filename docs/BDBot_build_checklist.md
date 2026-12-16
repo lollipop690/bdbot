@@ -151,8 +151,8 @@ bdbot/
 
 The bot uses your personal Gmail through SMTP and IMAP with an app password. NTU Outlook is optional (Stage 12).
 
-- [ ] [You] Turn on 2-Step Verification in your Google account.
-- [ ] [You] Create an app password named `BDBot` at myaccount.google.com/apppasswords.
+- [x] [You] Turn on 2-Step Verification in your Google account.
+- [x] [You] Create an app password named `BDBot` at myaccount.google.com/apppasswords.
 - [ ] [You] Put `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in `.env`. While testing, also put your test addresses in `GMAIL_TEST_RECIPIENTS`; leave it empty to send to anyone.
 - [ ] [Agent] Add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `GMAIL_TEST_RECIPIENTS` to `config.py` and `.env.example` in place of the Gmail client ID and secret (NFR-SEC-05).
 - [ ] [Agent] Write the mail layer in `tools/mail.py` with the backend picked by `MAIL_PROVIDER` (TR-18).
