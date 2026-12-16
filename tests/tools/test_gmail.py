@@ -12,6 +12,7 @@ from tools.gmail import GmailBackend
 from tools.mail import (
     MailAuthError,
     MailError,
+    MailMaybeSent,
     MailUnavailable,
     OutgoingEmail,
     RecipientNotAllowed,
@@ -97,10 +98,58 @@ def test_sent_but_thread_not_found_still_returns(box):
     assert sent.thread_id is None and sent.message_id  # the email did go out
 
 
-def test_send_failure_is_unavailable__NFR_INT_01(box):
+def test_broken_send_not_found_is_maybe_sent__NFR_INT_01(box):
+    """Connection broke and no sent copy exists: say 'may have been sent', never 'failed'."""
     box.sent_ok = False
-    with pytest.raises(MailUnavailable):
+    with pytest.raises(MailMaybeSent):
         backend(box).send_email(first_email())
+
+
+def test_broken_after_accept_counts_as_sent(box):
+    """Gmail accepted it, then the line dropped: report it as sent (no duplicate later)."""
+    box.break_after_send = True
+    sent = backend(box).send_email(first_email())
+    assert sent.thread_id is not None
+    assert len(box.messages) == 1
+
+
+def test_partly_refused_send_reports_refused(box):
+    box.refuse = ("nobody@acme.com",)
+    sent = backend(box).send_email(first_email(to=["jane@acme.com", "nobody@acme.com"]))
+    assert sent.refused == ["nobody@acme.com"] and sent.thread_id
+
+
+def test_thread_lookup_crash_never_fails_a_sent_email(box, monkeypatch):
+    b = backend(box)
+    monkeypatch.setattr(b, "_find_thread", lambda mid: (_ for _ in ()).throw(AttributeError("x")))
+    sent = b.send_email(first_email())
+    assert sent.thread_id is None and len(box.messages) == 1
+
+
+def test_bad_header_is_mail_error(box):
+    with pytest.raises(MailError):
+        backend(box).send_email(OutgoingEmail(to=["jane@acme.com"], subject="a\nBcc: x@y.z", body="b"))
+    assert box.messages == []
+
+
+def test_temporary_smtp_login_problem_is_not_rejection__FR_GML_04(box):
+    box.smtp_login_fail = (454, b"4.7.0 Temporary System Problem")
+    with pytest.raises(MailUnavailable):
+        backend(box).verify_login()
+
+
+def test_temporary_imap_login_problem_is_not_rejection__FR_GML_04(box):
+    box.imap_login_fail = b"[UNAVAILABLE] Too many simultaneous connections"
+    with pytest.raises(MailUnavailable):
+        backend(box).verify_login()
+
+
+def test_fetch_attribute_order_does_not_matter(box):
+    b = backend(box)
+    first = b.send_email(first_email())
+    box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    box.body_first = True
+    assert len(b.check_replies(_watch(first))) == 1
 
 
 def test_send_needs_to_address(box):

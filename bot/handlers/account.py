@@ -48,8 +48,17 @@ STATE_TEXT = {
 }
 
 
-def connected_text(address: str) -> str:
-    return f"Gmail connected: {address}\nSend /start to open the menu."  # FR-GML-01
+def test_mode_text(cfg: Config) -> str:
+    """FR-GML-05: say which mode the bot is in."""
+    n = len(cfg.gmail_test_recipients)
+    if n:
+        return f"Test mode: on (sends only to the {n} address(es) in GMAIL_TEST_RECIPIENTS)"
+    return "Test mode: off (sends to any address after Approve & Send)"
+
+
+def connected_text(address: str, cfg: Config | None = None) -> str:
+    mode = f"\n{test_mode_text(cfg)}" if cfg is not None else ""
+    return f"Gmail connected: {address}{mode}\nSend /start to open the menu."  # FR-GML-01
 
 
 def _when(iso: str) -> str:
@@ -59,12 +68,13 @@ def _when(iso: str) -> str:
         return iso
 
 
-def account_text(m) -> str:
+def account_text(m, cfg: Config) -> str:
     state = STATE_TEXT.get(m.state, m.state)
     return (
         f"Mailbox: Gmail ({m.address})\n"
         f"State: {state}\n"
-        f"Last checked: {_when(m.checked_at)} (Singapore time)"
+        f"Last checked: {_when(m.checked_at)} (Singapore time)\n"
+        f"{test_mode_text(cfg)}"
     )
 
 
@@ -79,7 +89,7 @@ async def _connect_and_reply(update: Update, context: ContextTypes.DEFAULT_TYPE)
         context.bot_data["db"], context.bot_data["cfg"], backend_factory=_factory(context)
     )
     if result.ok:
-        text = connected_text(result.address)
+        text = connected_text(result.address, context.bot_data["cfg"])
     else:
         text = {"rejected": REJECTED, "unreachable": UNREACHABLE}.get(result.problem, FAILED)
     await context.bot.send_message(chat_id=chat_id, text=text)
@@ -97,7 +107,7 @@ async def account_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.effective_message.reply_text(NOT_SET_UP)
         return
     await update.effective_message.reply_text(
-        account_text(m), reply_markup=account_buttons(m.state == "connected")
+        account_text(m, context.bot_data["cfg"]), reply_markup=account_buttons(m.state == "connected")
     )
 
 

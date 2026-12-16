@@ -22,7 +22,7 @@ import smtplib
 import ssl
 import time
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import format_datetime, getaddresses, make_msgid, parseaddr, parsedate_to_datetime
 
@@ -30,6 +30,7 @@ from tools.mail import (
     FoundReply,
     MailAuthError,
     MailError,
+    MailMaybeSent,
     MailMessage,
     MailUnavailable,
     OutgoingEmail,
@@ -104,7 +105,10 @@ class GmailBackend:
             smtp.login(self.address, self._password)
         except smtplib.SMTPAuthenticationError as err:
             _close_smtp(smtp)
-            raise MailAuthError("Gmail rejected the app password") from err
+            # Only 534/535 mean the password is wrong; others (e.g. 454) are temporary.
+            if err.smtp_code in (534, 535):
+                raise MailAuthError("Gmail rejected the app password") from err
+            raise MailUnavailable("Gmail's sending server is busy; try again later") from err
         except (OSError, smtplib.SMTPException) as err:
             _close_smtp(smtp)
             raise MailUnavailable("Gmail's sending server broke off") from err
@@ -124,7 +128,12 @@ class GmailBackend:
             raise MailUnavailable("Gmail's reading server broke off") from err
         except imaplib.IMAP4.error as err:
             _close_imap(imap)
-            raise MailAuthError("Gmail rejected the app password") from err
+            # Only a credentials failure means the password is wrong; "too many
+            # connections" or [UNAVAILABLE] are temporary.
+            text = str(err).upper()
+            if "AUTHENTICATIONFAILED" in text or "INVALID CREDENTIALS" in text:
+                raise MailAuthError("Gmail rejected the app password") from err
+            raise MailUnavailable("Gmail's reading server is busy; try again later") from err
         except OSError as err:
             _close_imap(imap)
             raise MailUnavailable("Gmail's reading server broke off") from err
@@ -164,31 +173,54 @@ class GmailBackend:
 
         FR-GML-05 is checked first, so a refused address never reaches Gmail.
         Once Gmail has accepted the email this never raises: a failed thread lookup
-        returns thread_id=None (the email is sent; the caller can look it up later).
+        returns thread_id=None. If the connection breaks mid-send, the sent copy is looked
+        for first; MailMaybeSent if it cannot be found. Addresses Gmail refused while
+        others were accepted are returned in `refused`.
         """
         check_recipients(out, self.test_recipients)
         if not out.to:
             raise MailError("the email has no To address")
-        msg = self._build(out)
+        try:
+            msg = self._build(out)
+        except ValueError as err:  # e.g. a newline inside a header
+            raise MailError("the email has a bad address or subject") from err
+        message_id = msg["Message-ID"]
         smtp = self._smtp()
         try:
-            smtp.send_message(msg)
+            refused = smtp.send_message(msg) or {}
         except smtplib.SMTPRecipientsRefused as err:
             raise MailError(
                 "Gmail refused these addresses: " + ", ".join(sorted(err.recipients))
             ) from err
-        except (OSError, smtplib.SMTPException) as err:
+        except (smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as err:
+            # A clear refusal reply: nothing was sent.
             raise MailUnavailable("Gmail did not accept the email") from err
+        except (OSError, smtplib.SMTPException) as err:
+            # The connection broke mid-send: the email may already be out. Look before
+            # saying it failed, so a retry never sends a duplicate.
+            thread_id = self._safe_find_thread(message_id)
+            if thread_id is None:
+                raise MailMaybeSent(
+                    "the connection broke while sending; check Sent Mail before sending again"
+                ) from err
+            log.info("email sent (confirmed after a broken connection)")
+            return SentEmail(message_id=message_id, thread_id=thread_id)
         finally:
             _close_smtp(smtp)
-        message_id = msg["Message-ID"]
         log.info("email sent")
+        return SentEmail(
+            message_id=message_id,
+            thread_id=self._safe_find_thread(message_id),
+            refused=sorted(refused),
+        )
+
+    def _safe_find_thread(self, message_id: str) -> str | None:
+        """Thread of a sent email. Never raises: the email is already sent."""
         try:
-            thread_id = self._find_thread(message_id)
-        except MailError:
+            return self._find_thread(message_id)
+        except Exception:
             log.warning("email sent, but its thread ID could not be read yet", exc_info=True)
-            thread_id = None
-        return SentEmail(message_id=message_id, thread_id=thread_id)
+            return None
 
     def get_thread(self, thread_id: str) -> list[MailMessage]:
         """Every message in the thread, oldest first."""
@@ -211,7 +243,8 @@ class GmailBackend:
             uids: set[bytes] = set()
             for thread_id in threads:
                 uids.update(self._search(imap, "X-GM-THRID", thread_id))
-            day = _imap_date(since.astimezone(UTC))
+            # SINCE is a date in Gmail's own time zone: start a day early, then filter exactly.
+            day = _imap_date(since.astimezone(UTC) - timedelta(days=1))
             for who in sorted(exact) + [f"@{d}" for d in sorted(domains)]:
                 uids.update(self._search(imap, "SINCE", day, "FROM", _quote(who)))
             messages = self._fetch(imap, sorted(uids, key=int))
@@ -277,11 +310,17 @@ class GmailBackend:
         if typ != "OK":
             raise MailUnavailable("Gmail did not return the messages")
         messages = []
-        for part in data:
+        for i, part in enumerate(data):
             if not isinstance(part, tuple) or len(part) < 2:
                 continue
-            thread = _THRID.search(part[0])
+            # IMAP does not fix the attribute order: X-GM-THRID may come before the body
+            # (in part[0]) or after it (in the closing bytes that follow).
+            meta = part[0]
+            if i + 1 < len(data) and isinstance(data[i + 1], bytes):
+                meta += data[i + 1]
+            thread = _THRID.search(meta)
             if not thread:
+                log.warning("a fetched message had no thread ID; skipped")
                 continue
             messages.append(_parse(part[1], thread.group(1).decode()))
         messages.sort(key=lambda m: m.date or datetime.min.replace(tzinfo=UTC))

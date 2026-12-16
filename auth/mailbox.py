@@ -25,6 +25,7 @@ from tools.mail import (
     OutgoingEmail,
     ReplyWatch,
     SentEmail,
+    check_recipients,
     get_backend,
 )
 
@@ -61,7 +62,7 @@ async def connect(
     except MailUnavailable:
         log.warning("mail server unreachable", exc_info=True)
         return ConnectResult(False, address, "unreachable")
-    except MailError:
+    except Exception:
         log.exception("mail check failed")
         return ConnectResult(False, address, "failed")
     data.set_mailbox(conn, cfg.mail_provider, address, "connected")
@@ -136,6 +137,8 @@ async def send(
     the login (the mailbox is then marked rejected). Either way nothing was sent and
     the caller keeps the draft unsent (FR-GML-04, NFR-INT-01).
     """
+    # FR-GML-05 here too, so every backend (and Outlook later) keeps the guard.
+    check_recipients(email, cfg.gmail_test_recipients)
     return await _run(conn, cfg, backend_factory, lambda b: b.send_email(email))
 
 

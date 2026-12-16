@@ -40,6 +40,11 @@ class FakeGmail:
     imap_down: bool = False  # True: IMAP cannot be reached
     smtp_down: bool = False
     hide_sent_for: int = 0  # searches before a sent copy shows up
+    break_after_send: bool = False  # connection drops after Gmail accepted the email
+    smtp_login_fail: tuple[int, bytes] | None = None  # e.g. (454, b"Temporary problem")
+    imap_login_fail: bytes | None = None  # e.g. b"[UNAVAILABLE] Too many connections"
+    refuse: tuple[str, ...] = ()  # recipients refused while others are accepted
+    body_first: bool = False  # FETCH returns BODY[] before X-GM-THRID
     hidden: int = 0
     logins: list[str] = field(default_factory=list)
     flagged_seen: bool = False  # set if anything tried to mark mail as read
@@ -117,6 +122,8 @@ class _FakeSMTP:
 
     def login(self, user, password):
         self.box.logins.append("smtp")
+        if self.box.smtp_login_fail:
+            raise smtplib.SMTPAuthenticationError(*self.box.smtp_login_fail)
         if (user, password) != (self.box.address, self.box.password):
             raise smtplib.SMTPAuthenticationError(535, b"5.7.8 Username and Password not accepted")
 
@@ -127,7 +134,9 @@ class _FakeSMTP:
         copy = email.message_from_bytes(msg.as_bytes(), policy=email.policy.default)
         self.box.store(copy)
         self.box.hidden = self.box.hide_sent_for
-        return {}
+        if self.box.break_after_send:
+            raise smtplib.SMTPServerDisconnected("connection lost after DATA")
+        return {a: (550, b"No such user") for a in self.box.refuse}
 
     def quit(self):
         pass
@@ -141,6 +150,8 @@ class _FakeIMAP:
 
     def login(self, user, password):
         self.box.logins.append("imap")
+        if self.box.imap_login_fail:
+            raise imaplib.IMAP4.error(self.box.imap_login_fail)
         if (user, password) != (self.box.address, self.box.password):
             raise imaplib.IMAP4.error(b"[AUTHENTICATIONFAILED] Invalid credentials (Failure)")
         return "OK", [b"Logged in"]
@@ -171,8 +182,12 @@ class _FakeIMAP:
             out = []
             for m in self.box.messages:
                 if m.uid in uids:
-                    meta = f"{m.uid} (UID {m.uid} X-GM-THRID {m.thread_id} BODY[] {{{len(m.raw)}}}"
-                    out += [(meta.encode(), m.raw), b")"]
+                    if self.box.body_first:
+                        meta = f"{m.uid} (UID {m.uid} BODY[] {{{len(m.raw)}}}"
+                        out += [(meta.encode(), m.raw), f" X-GM-THRID {m.thread_id})".encode()]
+                    else:
+                        meta = f"{m.uid} (UID {m.uid} X-GM-THRID {m.thread_id} BODY[] {{{len(m.raw)}}}"
+                        out += [(meta.encode(), m.raw), b")"]
             return "OK", out
         if command == "STORE":
             self.box.flagged_seen = True

@@ -157,13 +157,14 @@ flowchart TD
 
 ### Registration and account (all in Telegram)
 
+The bot uses the owner's Gmail (SMTP and IMAP with an app password in `.env`) until NTU Outlook is approved; the Outlook steps (Microsoft sign-in link and device code) are optional, checklist Stage 12.
+
 1. The owner sends `/setup`. Any other Telegram user is refused.
-2. The bot sends a Microsoft sign-in link and a device code in the chat.
-3. **Signed in to the school Outlook within 15 minutes?**
-   - **Yes:** Outlook is connected; the token is stored encrypted on the Pi.
-   - **No (code expired):** the bot offers a new code and returns to step 2.
-4. `/account` shows the connected address, with Reconnect and Disconnect.
-5. If the sign-in expires or is revoked, the bot sends a Reconnect message; sending and reply checks pause and drafts are kept.
+2. The bot checks the Gmail login without sending anything.
+   - **Works:** "Gmail connected: <address>", with whether test mode is on.
+   - **Rejected:** the bot lists the fix (new app password, update `.env`, restart) and asks for `/setup` again. Sending stays blocked.
+3. `/account` shows the connected address, its state and test mode, with Reconnect and Disconnect.
+4. If Gmail rejects the login later, the bot sends a Reconnect message; sending and reply checks pause and drafts are kept.
 
 ### Start menu and company selection (stages 0-1)
 

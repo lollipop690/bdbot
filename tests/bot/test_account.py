@@ -48,8 +48,9 @@ def sent_texts(context) -> list[str]:
 
 async def test_setup_connects__FR_GML_01(mail_context):
     await setup_command(make_message_update(OWNER_ID, "/setup"), mail_context)
-    assert sent_texts(mail_context) == [CHECKING, connected_text(ME)]
+    assert sent_texts(mail_context) == [CHECKING, connected_text(ME, mail_context.bot_data["cfg"])]
     assert "Gmail connected: bot@gmail.com" in connected_text(ME)
+    assert "Test mode: off" in sent_texts(mail_context)[-1]
 
 
 async def test_setup_rejected_shows_fix_without_password__FR_GML_02(mail_context, box, cfg):
@@ -80,6 +81,7 @@ async def test_account_shows_state_and_buttons__FR_GML_03(mail_context):
     call = update.effective_message.reply_text.await_args
     assert "Mailbox: Gmail (bot@gmail.com)" in call.args[0]
     assert "State: connected" in call.args[0] and "Singapore time" in call.args[0]
+    assert "Test mode: off" in call.args[0]
     labels = [b.text for row in call.kwargs["reply_markup"].inline_keyboard for b in row]
     assert labels == ["Reconnect", "Disconnect"]
 
@@ -102,7 +104,7 @@ async def test_reconnect_button__FR_GML_04(mail_context, db):
     update = make_callback_update(OWNER_ID, "acct:reconnect")
     await on_button(update, mail_context)
     update.callback_query.edit_message_reply_markup.assert_awaited_once_with(reply_markup=None)
-    assert sent_texts(mail_context)[-1] == connected_text(ME)
+    assert sent_texts(mail_context)[-1] == connected_text(ME, mail_context.bot_data["cfg"])
     assert data.get_mailbox(db).state == "connected"
 
 
@@ -119,3 +121,12 @@ async def test_reconnect_notice_to_owner__FR_GML_04(cfg):
     assert kwargs["chat_id"] == OWNER_ID and kwargs["text"] == RECONNECT_NOTICE
     assert "drafts are kept" in RECONNECT_NOTICE
     assert kwargs["reply_markup"].inline_keyboard[0][0].callback_data == "acct:reconnect"
+
+
+def test_test_mode_on_text__FR_GML_05(cfg):
+    from dataclasses import replace
+
+    from bot.handlers.account import test_mode_text
+
+    on = replace(cfg, gmail_test_recipients=("a@gmail.com", "b@gmail.com"))
+    assert test_mode_text(on).startswith("Test mode: on (sends only to the 2 address")

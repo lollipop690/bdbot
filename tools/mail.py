@@ -56,6 +56,11 @@ class MailUnavailable(MailError):
     """The mail server could not be reached or broke off (network, timeout, outage)."""
 
 
+class MailMaybeSent(MailError):
+    """The connection broke while sending and the sent copy could not be found: the email
+    may or may not have gone out. Check Sent Mail before trying again (no duplicates)."""
+
+
 class RecipientNotAllowed(MailError):
     """An address is not on GMAIL_TEST_RECIPIENTS while the guard is on (FR-GML-05)."""
 
@@ -80,6 +85,7 @@ class OutgoingEmail:
 class SentEmail:
     message_id: str
     thread_id: str | None  # None if the mailbox had not filed the sent copy yet
+    refused: list[str] = field(default_factory=list)  # addresses Gmail would not deliver to
 
 
 @dataclass(frozen=True)
