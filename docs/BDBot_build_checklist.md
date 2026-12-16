@@ -172,17 +172,17 @@ The bot uses your personal Gmail through SMTP and IMAP with an app password. NTU
 
 Build the full flow first with fixed sample outputs, like the MVP, so you can test the buttons without spending tokens.
 
-- [ ] [Agent] Define the stages and allowed moves in `orchestrator/stages.py`: draft, s1 to s6, deck ready, cancelled.
-- [ ] [Agent] Wire each stage's buttons (Continue, Approve, Edit, Understand, Refine, Approve & Send, Now/Later).
-- [ ] [Agent] Add the duplicate check on Select and on typed company names, with Proceed anyway / Choose another (FR-DUP-01 to 03).
-- [ ] [Agent] Add Search again with no round limit, leaving out companies already shown (FR-FIND-03 to 05).
-- [ ] [Agent] Add Back to stages 1-4 until the email is sent, reusing saved outputs; delete later outputs when the company changes, make new versions when portfolios change (FR-NAV-01 to 03).
-- [ ] [Agent] Add Cancel at every stage and Reopen at the saved stage (FR-NAV-04, 05).
-- [ ] [Agent] Add Existing outreach project: Resume, Reopen, Send follow-up (FR-MENU-04, 05).
-- [ ] [Agent] Add `/update_status` as the only way to set meeting set, meeting done, partnered, declined (FR-STS-01 to 03).
-- [ ] [Agent] Add Documents on an opened project: everything saved, latest version first, older versions on request, read-only (FR-MENU-07).
-- [ ] [Agent] Write tests for the stage moves.
-- [ ] [Review] Click through every path in BDBot_v4.1_MVP_workflow.md in Telegram and list anything that differs.
+- [x] [Agent] Define the stages and allowed moves in `orchestrator/stages.py`: draft, s1 to s6, deck ready, cancelled.
+- [x] [Agent] Wire each stage's buttons (Continue, Approve, Edit, Understand, Refine, Approve & Send, Now/Later).
+- [x] [Agent] Add the duplicate check on Select and on typed company names, with Proceed anyway / Choose another (FR-DUP-01 to 03).
+- [x] [Agent] Add Search again with no round limit, leaving out companies already shown (FR-FIND-03 to 05).
+- [x] [Agent] Add Back to stages 1-4 until the email is sent, reusing saved outputs; delete later outputs when the company changes, make new versions when portfolios change (FR-NAV-01 to 03).
+- [x] [Agent] Add Cancel at every stage and Reopen at the saved stage (FR-NAV-04, 05).
+- [x] [Agent] Add Existing outreach project: Resume, Reopen, Send follow-up (FR-MENU-04, 05).
+- [x] [Agent] Add `/update_status` as the only way to set meeting set, meeting done, partnered, declined (FR-STS-01 to 03).
+- [x] [Agent] Add Documents on an opened project: everything saved, latest version first, older versions on request, read-only (FR-MENU-07).
+- [x] [Agent] Write tests for the stage moves.
+- [x] [Review] Click through every path in BDBot_v4.1_MVP_workflow.md in Telegram and list anything that differs.
 
 **Done when:** you can click from `/start` to stage 6 and back with sample outputs, and every button in BDBot_v4.1_MVP_workflow.md works.
 

@@ -11,7 +11,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main (not pushed). Reconnect notice is wired in Stages 5/8 |
-| 5 Orchestrator and flow | Waiting for review | 2026-12-16 | Built on branch stage-5 with sample outputs, plus Documents (FR-MENU-07); Keane clicks through every workflow path in Telegram |
+| 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main (not pushed) |
 | 6 Agents (Claude) | Not started | | |
 | 7 Files | Not started | | |
 | 8 Sending, tracking and follow-ups | Not started | | |
@@ -145,3 +145,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 4 — Gmail requirements and checklist approved; mail layer, Gmail SMTP + IMAP backend, migration 002, /setup, /account, guard, rejected-login pause, try_mail.py; 232 tests pass; code review and requirements check done, fixes applied — Keane fills .env, runs /setup and try_mail.py.
 - 2026-12-16 — Stage 4 — Keane turned on 2-Step Verification, set the app password, and ran the live tests (send, check, reply across threads); all Stage 4 items ticked; stage-4 merged into main — next is Stage 5, in a fresh session.
 - 2026-12-16 — Stage 5 — stage moves, all workflow buttons with sample outputs, real Gmail send, follow-ups, Back/Cancel/Reopen, Existing, /update_status; 355 tests pass; code review and requirements check done, fixes applied — Keane clicks through every path in Telegram ([Review]).
+- 2026-12-16 — Stage 5 — Keane's click-through review passed; checklist ticked; stage-5 merged into main (710c6e2) — next is Stage 6 (agents), which needs Keane's runtime/ club details first.
