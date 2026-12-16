@@ -9,8 +9,8 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 0 Accounts and prerequisites | Waiting for Keane | 2026-12-16 | Entra app, NTU approval check and NTU acceptable-use rules on hold (Gmail first) |
 | 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
-| 3 Storage | Done | 2026-12-16 | Review passed; merged into main (not pushed) |
-| 4 Registration and Outlook | Not started | | |
+| 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
+| 4 Registration and Gmail | Waiting for Keane | 2026-12-16 | Built on branch stage-4; Keane fills .env, runs /setup and try_mail.py |
 | 5 Orchestrator and flow | Not started | | |
 | 6 Agents (Claude) | Not started | | |
 | 7 Files | Not started | | |
@@ -18,6 +18,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 9 Knowledge base | Not started | | |
 | 10 End-to-end test | Not started | | |
 | 11 Raspberry Pi | Not started | | |
+| 12 NTU Outlook (optional) | Not started | | Only if NTU approves |
 
 Status values: Not started, In progress, Waiting for review, Waiting for Keane, Done.
 
@@ -48,6 +49,13 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 3 — New outreach project saves a named project; /status lists projects (for the [Review]) — 92f2775
 - stage 3 — review fixes (stage CHECKs, projects never deleted, email version unique, name length, LinkedIn links) — c962718
 - stage 3 — new company deletes later unsent outputs (FR-NAV-03, Keane's decision) — c31f046, 35576e3
+- stage 4 — Gmail requirement lines and checklist (Keane approved) — bd51d83
+- stage 4 — config: GMAIL_ADDRESS, GMAIL_APP_PASSWORD, GMAIL_TEST_RECIPIENTS — d7a3701
+- stage 4 — mail layer tools/mail.py and Gmail backend tools/gmail.py (SMTP + IMAP), fake Gmail for tests — 032beb6
+- stage 4 — migration 002: project_thread, mailbox state, seen_message.thread_id; thread helpers — bf7bbbf
+- stage 4 — /setup, /account (Reconnect, Disconnect), test-address guard, rejected login pauses mail — 913a4ed
+- stage 4 — scripts/try_mail.py — 84b1ec7
+- stage 4 — extra tests and review fixes — ecbb314, 5edb397
 
 ## Requirement coverage
 
@@ -70,15 +78,31 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-DUP-03 | Storage side covered | tools/data.py set_company, linked_projects; duplicate_link table | tests/tools/test_duplicates.py | Proceed anyway button in Stage 5 |
 | FR-NAV-03 | Storage side covered | tools/data.py set_company, _delete_company_outputs | tests/tools/test_duplicates.py | Back flow in Stage 5; file deletion in Stage 7 |
 | FR-ACC-03 | Storage side covered | send_log table (insert-only), tools/data.py log_send | tests/tools/test_logs.py | Called on send in Stage 8 |
+| FR-GML-01 | Covered | auth/mailbox.py connect, tools/gmail.py verify_login, bot/handlers/account.py | tests/auth/test_mailbox.py, tests/bot/test_account.py, tests/tools/test_gmail.py | Live /setup waits for Keane |
+| FR-GML-02 | Covered | bot/handlers/account.py REJECTED | tests/bot/test_account.py, tests/auth/test_mailbox.py | |
+| FR-GML-03 | Covered | /account, auth/mailbox.py disconnect | tests/bot/test_account.py | |
+| FR-GML-04 | Helper done | auth/mailbox.py login_rejected, LoginRejected; send_reconnect_notice | tests/auth/test_mailbox.py, tests/bot/test_account.py | Called from the send step (Stage 5/8) and reply job (Stage 8) |
+| FR-GML-05 | Covered | tools/mail.py check_recipients (in backend and mailbox.send), config | tests/tools/test_gmail.py, tests/tools/test_mail.py, tests/test_config.py | Telegram message naming the address comes with Approve & Send |
+| FR-GML-06 | Mail layer covered | tools/gmail.py, tools/data.py add_thread, record_seen | tests/tools/test_gmail.py, tests/tools/test_threads.py | Saving the thread on send and the notice: Stage 5/8 |
+| FR-GML-07 | Mail layer covered | tools/mail.py watch_rules, tools/gmail.py check_replies, data.unlink_thread | tests/tools/test_gmail.py, tests/tools/test_threads.py | Notice and Not related button: Stage 8 |
+| FR-GML-08 | Storage covered | tools/data.py followup_thread | tests/tools/test_threads.py | Sending follow-ups: Stage 8 |
+| NFR-SEC-05 | Covered | config.py (repr hidden, secret_values), GmailBackend.__repr__ | tests/test_config.py, tests/tools/test_gmail.py | |
+| TR-17 | Covered | tools/gmail.py | tests/tools/test_gmail.py | Read-only select and BODY.PEEK tested |
+| TR-18 | Covered | tools/mail.py get_backend | tests/tools/test_mail.py | Outlook backend in Stage 12 |
+| NFR-INT-01 | Mail layer covered | auth/mailbox.py, tools/gmail.py (MailMaybeSent) | tests/auth/test_mailbox.py, tests/tools/test_gmail.py | Draft kept: Stage 5/8 |
 
 ## Questions for Keane
 
+- Stage 4: should separate emails from a company's subdomains count (e.g. news@mail.acme.com when you wrote to jane@acme.com)? Right now only the exact domain counts. Mail in Spam is never seen.
 
 - Repo is public: old commit 27b5f79 still contains project.json (your name and a Windows path, no secrets). Keep it, or rewrite history and force-push?
 - Approved deviations from the requirements: MAIL_PROVIDER switch with Gmail as test mailbox; optional model and timing settings; public repo; bot answers only in private chats; "/update status" alias; "mailbox" wording for /setup and /account (approved 2026-12-16). Requirement lines still to add.
 
 ## Notes for later stages
 
+- Stage 5/8: catch auth.mailbox.LoginRejected and call bot.handlers.account.send_reconnect_notice when notify_owner is True; catch MailboxNotReady ("run /setup, then send"), RecipientNotAllowed (name the address), MailMaybeSent ("check Sent Mail before sending again") and keep the draft unsent. Save SentEmail.thread_id with data.add_thread(..., "sent"); if it is None, look it up later. SentEmail.refused lists addresses Gmail would not deliver to.
+- TOKEN_ENCRYPTION_KEY is still required by config but only the optional Outlook mailbox (Stage 12) uses it.
+- try_mail.py runs from the venv in WSL (scripts/ is not in the Docker image).
 - Project owner kept (Keane, 2026-12-16): recorded from Telegram, ready for more users later. storage-sqlite skill now matches the schema.
 - FR-NAV-03 (Keane, 2026-12-16): a new company is the only case where saved work is deleted. set_company already deletes later outputs, unsent drafts and contacts and clears To/CC. A portfolio change keeps old versions. Stage 7: also delete the project's brief and deck files on a company change. Rule updated in the requirements, workflow, checklist, CLAUDE.md and the storage-sqlite and file-outputs skills.
 - Project names are capped at 100 characters (Keane approved 2026-12-16; not in the requirements yet).
@@ -97,3 +121,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 2 — Keane's two-account test passed (start menu for him, "Access not allowed" for the second account) — Stage 2 done; next is Stage 3.
 - 2026-12-16 — Stage 3 — schema and migrations, versioned outputs, project helpers, duplicate check, insert-only logs, New project → name → /status; 152 tests pass; code review and requirements check done, fixes applied — Keane runs the [Review] check.
 - 2026-12-16 — Stage 3 — Keane's review passed (project created from Telegram, shown in /status); checklist ticked; stage-3 merged into main — next is Stage 4 (needs the Google Cloud setup for Gmail first).
+- 2026-12-16 — Stage 4 — Gmail requirements and checklist approved; mail layer, Gmail SMTP + IMAP backend, migration 002, /setup, /account, guard, rejected-login pause, try_mail.py; 232 tests pass; code review and requirements check done, fixes applied — Keane fills .env, runs /setup and try_mail.py.
