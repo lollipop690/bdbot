@@ -1,0 +1,340 @@
+"""Gmail backend: SMTP to send, IMAP to read, with an app password (TR-17).
+
+- Sending: smtp.gmail.com:465 over TLS. Gmail files a copy in Sent Mail; the
+  bot then finds that copy over IMAP by its Message-ID to learn Gmail's thread ID
+  (X-GM-THRID), which is the project's thread (FR-GML-06).
+- Reading: imap.gmail.com:993 over TLS, the All Mail folder opened read-only
+  (EXAMINE) and bodies fetched with BODY.PEEK, so nothing is marked as read.
+- The app password is used only to log in. It is never logged or put in an
+  error message (NFR-SEC-05).
+
+Every method blocks; call it with asyncio.to_thread from async code.
+"""
+
+from __future__ import annotations
+
+import email
+import email.policy
+import imaplib
+import logging
+import re
+import smtplib
+import ssl
+import time
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
+from email.message import EmailMessage
+from email.utils import format_datetime, getaddresses, make_msgid, parseaddr, parsedate_to_datetime
+
+from tools.mail import (
+    FoundReply,
+    MailAuthError,
+    MailError,
+    MailMessage,
+    MailUnavailable,
+    OutgoingEmail,
+    ReplyWatch,
+    SentEmail,
+    check_recipients,
+    domain_of,
+    is_from_company,
+    watch_rules,
+)
+
+log = logging.getLogger(__name__)
+
+SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 465
+IMAP_HOST, IMAP_PORT = "imap.gmail.com", 993
+TIMEOUT = 30  # seconds per network call
+FIND_SENT_TRIES = 5  # Gmail may take a moment to file the sent copy
+FIND_SENT_WAIT = 1.0  # seconds between tries
+
+_LIST_LINE = re.compile(rb'^\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)$')
+_THRID = re.compile(rb"X-GM-THRID (\d+)")
+_IMAP_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _imap_date(when: datetime) -> str:
+    """IMAP SINCE date, e.g. 16-Dec-2026 (no locale)."""
+    return f"{when.day:02d}-{_IMAP_MONTHS[when.month - 1]}-{when.year}"
+
+
+def _quote(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _bare_id(message_id: str) -> str:
+    return message_id.strip().strip("<>")
+
+
+class GmailBackend:
+    """One Gmail mailbox. Opens a fresh connection per call (calls are rare)."""
+
+    def __init__(
+        self,
+        address: str,
+        app_password: str,
+        *,
+        test_recipients: Iterable[str] = (),
+        smtp_factory: Callable[..., smtplib.SMTP] = smtplib.SMTP_SSL,
+        imap_factory: Callable[..., imaplib.IMAP4] = imaplib.IMAP4_SSL,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
+        self.address = address.lower()
+        self._password = app_password
+        self.test_recipients = tuple(test_recipients)
+        self._smtp_factory = smtp_factory
+        self._imap_factory = imap_factory
+        self._sleep = sleep
+
+    def __repr__(self) -> str:  # never show the password
+        return f"GmailBackend({self.address!r})"
+
+    # --- connections ---
+
+    def _smtp(self) -> smtplib.SMTP:
+        try:
+            smtp = self._smtp_factory(
+                SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=TIMEOUT
+            )
+        except (OSError, smtplib.SMTPException) as err:
+            raise MailUnavailable("could not reach Gmail's sending server") from err
+        try:
+            smtp.login(self.address, self._password)
+        except smtplib.SMTPAuthenticationError as err:
+            _close_smtp(smtp)
+            raise MailAuthError("Gmail rejected the app password") from err
+        except (OSError, smtplib.SMTPException) as err:
+            _close_smtp(smtp)
+            raise MailUnavailable("Gmail's sending server broke off") from err
+        return smtp
+
+    def _imap(self) -> imaplib.IMAP4:
+        try:
+            imap = self._imap_factory(
+                IMAP_HOST, IMAP_PORT, ssl_context=ssl.create_default_context(), timeout=TIMEOUT
+            )
+        except (OSError, imaplib.IMAP4.error) as err:
+            raise MailUnavailable("could not reach Gmail's reading server") from err
+        try:
+            imap.login(self.address, self._password)
+        except imaplib.IMAP4.abort as err:
+            _close_imap(imap)
+            raise MailUnavailable("Gmail's reading server broke off") from err
+        except imaplib.IMAP4.error as err:
+            _close_imap(imap)
+            raise MailAuthError("Gmail rejected the app password") from err
+        except OSError as err:
+            _close_imap(imap)
+            raise MailUnavailable("Gmail's reading server broke off") from err
+        try:
+            self._select_all_mail(imap)
+        except Exception:
+            _close_imap(imap)
+            raise
+        return imap
+
+    def _select_all_mail(self, imap: imaplib.IMAP4) -> None:
+        """Open All Mail read-only. Its name depends on the Gmail language, so find the
+        folder flagged \\All; fall back to the English name."""
+        name = '"[Gmail]/All Mail"'
+        typ, lines = _call(imap.list)
+        for line in lines if typ == "OK" else []:
+            if not isinstance(line, bytes):
+                continue
+            match = _LIST_LINE.match(line)
+            if match and b"\\All" in match.group("flags").split():
+                name = match.group("name").decode()
+                break
+        typ, _ = _call(imap.select, name, readonly=True)
+        if typ != "OK":
+            raise MailError("could not open Gmail's All Mail folder")
+
+    # --- MailBackend ---
+
+    def verify_login(self) -> str:
+        """FR-GML-01: log in to sending and reading, send nothing."""
+        _close_smtp(self._smtp())
+        _close_imap(self._imap())
+        return self.address
+
+    def send_email(self, out: OutgoingEmail) -> SentEmail:
+        """Send one email; return its Message-ID and Gmail thread ID (FR-GML-06).
+
+        FR-GML-05 is checked first, so a refused address never reaches Gmail.
+        Once Gmail has accepted the email this never raises: a failed thread lookup
+        returns thread_id=None (the email is sent; the caller can look it up later).
+        """
+        check_recipients(out, self.test_recipients)
+        if not out.to:
+            raise MailError("the email has no To address")
+        msg = self._build(out)
+        smtp = self._smtp()
+        try:
+            smtp.send_message(msg)
+        except smtplib.SMTPRecipientsRefused as err:
+            raise MailError(
+                "Gmail refused these addresses: " + ", ".join(sorted(err.recipients))
+            ) from err
+        except (OSError, smtplib.SMTPException) as err:
+            raise MailUnavailable("Gmail did not accept the email") from err
+        finally:
+            _close_smtp(smtp)
+        message_id = msg["Message-ID"]
+        log.info("email sent")
+        try:
+            thread_id = self._find_thread(message_id)
+        except MailError:
+            log.warning("email sent, but its thread ID could not be read yet", exc_info=True)
+            thread_id = None
+        return SentEmail(message_id=message_id, thread_id=thread_id)
+
+    def get_thread(self, thread_id: str) -> list[MailMessage]:
+        """Every message in the thread, oldest first."""
+        imap = self._imap()
+        try:
+            uids = self._search(imap, "X-GM-THRID", thread_id)
+            return self._fetch(imap, uids)
+        finally:
+            _close_imap(imap)
+
+    def check_replies(self, watch: ReplyWatch) -> list[FoundReply]:
+        """New mail from others in the watched threads, plus separate emails from the
+        company's domain or addresses since the first send (FR-GML-06, FR-GML-07)."""
+        threads = set(watch.threads)
+        ignore = set(watch.ignore_threads)
+        exact, domains = watch_rules(watch.addresses)
+        since = watch.since if watch.since.tzinfo else watch.since.replace(tzinfo=UTC)
+        imap = self._imap()
+        try:
+            uids: set[bytes] = set()
+            for thread_id in threads:
+                uids.update(self._search(imap, "X-GM-THRID", thread_id))
+            day = _imap_date(since.astimezone(UTC))
+            for who in sorted(exact) + [f"@{d}" for d in sorted(domains)]:
+                uids.update(self._search(imap, "SINCE", day, "FROM", _quote(who)))
+            messages = self._fetch(imap, sorted(uids, key=int))
+        finally:
+            _close_imap(imap)
+
+        found: list[FoundReply] = []
+        for m in messages:
+            if m.sender == self.address:
+                continue  # the club's own emails
+            if m.thread_id in threads:
+                found.append(FoundReply(m, same_thread=True))
+            elif m.thread_id in ignore:
+                continue  # marked Not related
+            elif is_from_company(m.sender, exact, domains) and (m.date is None or m.date >= since):
+                found.append(FoundReply(m, same_thread=False))
+        return found
+
+    # --- helpers ---
+
+    def _build(self, out: OutgoingEmail) -> EmailMessage:
+        msg = EmailMessage()
+        msg["From"] = self.address
+        msg["To"] = ", ".join(out.to)
+        if out.cc:
+            msg["Cc"] = ", ".join(out.cc)
+        msg["Subject"] = out.subject
+        msg["Date"] = format_datetime(datetime.now(UTC))
+        msg["Message-ID"] = make_msgid(domain=domain_of(self.address))
+        if out.in_reply_to:
+            msg["In-Reply-To"] = out.in_reply_to
+            refs = [r for r in out.references if r != out.in_reply_to] + [out.in_reply_to]
+            msg["References"] = " ".join(refs)
+        msg.set_content(out.body)
+        return msg
+
+    def _find_thread(self, message_id: str) -> str | None:
+        imap = self._imap()
+        try:
+            query = _quote(f"rfc822msgid:{_bare_id(message_id)}")
+            for attempt in range(FIND_SENT_TRIES):
+                uids = self._search(imap, "X-GM-RAW", query)
+                if uids:
+                    found = self._fetch(imap, uids[-1:])
+                    return found[0].thread_id if found else None
+                if attempt + 1 < FIND_SENT_TRIES:
+                    self._sleep(FIND_SENT_WAIT)
+                    _call(imap.noop)  # let the server show new mail
+            return None
+        finally:
+            _close_imap(imap)
+
+    def _search(self, imap: imaplib.IMAP4, *criteria: str) -> list[bytes]:
+        typ, data = _call(imap.uid, "SEARCH", *criteria)
+        if typ != "OK" or not data or not data[0]:
+            return []
+        return data[0].split()
+
+    def _fetch(self, imap: imaplib.IMAP4, uids: list[bytes]) -> list[MailMessage]:
+        if not uids:
+            return []
+        typ, data = _call(imap.uid, "FETCH", b",".join(uids).decode(), "(UID X-GM-THRID BODY.PEEK[])")
+        if typ != "OK":
+            raise MailUnavailable("Gmail did not return the messages")
+        messages = []
+        for part in data:
+            if not isinstance(part, tuple) or len(part) < 2:
+                continue
+            thread = _THRID.search(part[0])
+            if not thread:
+                continue
+            messages.append(_parse(part[1], thread.group(1).decode()))
+        messages.sort(key=lambda m: m.date or datetime.min.replace(tzinfo=UTC))
+        return messages
+
+
+def _parse(raw: bytes, thread_id: str) -> MailMessage:
+    msg = email.message_from_bytes(raw, policy=email.policy.default)
+    try:
+        date = parsedate_to_datetime(msg["Date"]) if msg["Date"] else None
+        if date is not None and date.tzinfo is None:
+            date = date.replace(tzinfo=UTC)
+    except (TypeError, ValueError):
+        date = None
+    body_part = msg.get_body(preferencelist=("plain",))
+    try:
+        body = body_part.get_content() if body_part is not None else ""
+    except (LookupError, ValueError):
+        body = ""
+    refs = (msg["References"] or "").split()
+    return MailMessage(
+        message_id=(msg["Message-ID"] or "").strip(),
+        thread_id=thread_id,
+        sender=parseaddr(msg["From"] or "")[1].lower(),
+        to=[a.lower() for _, a in getaddresses(msg.get_all("To", [])) if a],
+        cc=[a.lower() for _, a in getaddresses(msg.get_all("Cc", [])) if a],
+        subject=str(msg["Subject"] or ""),
+        date=date,
+        body=body,
+        in_reply_to=(msg["In-Reply-To"] or "").strip() or None,
+        references=refs,
+    )
+
+
+def _call(fn: Callable, *args, **kwargs):
+    """Run one IMAP command; turn network failures into MailUnavailable."""
+    try:
+        return fn(*args, **kwargs)
+    except (imaplib.IMAP4.abort, OSError) as err:
+        raise MailUnavailable("Gmail's reading server broke off") from err
+    except imaplib.IMAP4.error as err:
+        raise MailError(f"Gmail refused an IMAP command: {err}") from err
+
+
+def _close_smtp(smtp: smtplib.SMTP) -> None:
+    try:
+        smtp.quit()
+    except (OSError, smtplib.SMTPException):
+        pass
+
+
+def _close_imap(imap: imaplib.IMAP4) -> None:
+    try:
+        imap.logout()
+    except (OSError, imaplib.IMAP4.error):
+        pass
