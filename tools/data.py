@@ -7,14 +7,158 @@ parameterised queries only. Writes commit before returning.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
+from collections.abc import Iterable
 from typing import Any
 
 from storage.db import now_utc
-from storage.models import StageOutput
+from storage.models import Project, StageOutput
 
 # Stage output types (Data requirements: stage_output).
 OUTPUT_KINDS = ("search_round", "profile", "ranking", "brief", "email_draft", "deck")
+
+# Words dropped from the end of a company name before comparing (FR-DUP-01).
+COMPANY_SUFFIXES = frozenset(
+    {"pte", "ltd", "limited", "inc", "corp", "singapore", "sg", "group", "holdings"}
+)
+_NOT_WORD = re.compile(r"[^\w\s]|_")
+
+_PROJECT_SELECT = (
+    "SELECT p.*, u.name AS owner_name FROM outreach_project p "
+    "JOIN user u ON u.telegram_id = p.owner_id"
+)
+
+
+# --- Users and projects (FR-MENU-02, FR-MENU-04, FR-MENU-06) ---
+
+
+def ensure_user(conn: sqlite3.Connection, telegram_id: int, name: str) -> None:
+    """Add the user, or update their name if Telegram shows a new one."""
+    with conn:
+        conn.execute(
+            "INSERT INTO user (telegram_id, name, created_at) VALUES (?, ?, ?) "
+            "ON CONFLICT(telegram_id) DO UPDATE SET name = excluded.name",
+            (telegram_id, name, now_utc()),
+        )
+
+
+def create_project(
+    conn: sqlite3.Connection, name: str, owner_id: int, owner_name: str
+) -> Project:
+    """Create a project at stage draft. Names are not checked for duplicates (FR-MENU-02)."""
+    name = " ".join(name.split())
+    if not name:
+        raise ValueError("project name is empty")
+    ensure_user(conn, owner_id, owner_name)
+    now = now_utc()
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO outreach_project (name, owner_id, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?)",
+            (name, owner_id, now, now),
+        )
+    return _must_get(conn, cur.lastrowid)
+
+
+def get_project(conn: sqlite3.Connection, project_id: int) -> Project | None:
+    row = conn.execute(f"{_PROJECT_SELECT} WHERE p.id = ?", (project_id,)).fetchone()
+    return Project.from_row(row) if row else None
+
+
+def _must_get(conn: sqlite3.Connection, project_id: int) -> Project:
+    project = get_project(conn, project_id)
+    if project is None:
+        raise LookupError(f"no project {project_id}")
+    return project
+
+
+def list_projects(
+    conn: sqlite3.Connection, owner_id: int | None = None, limit: int | None = None
+) -> list[Project]:
+    """Projects, newest first; only `owner_id`'s when given. No limit by default (NFR-SCAL-02)."""
+    sql, params = _PROJECT_SELECT, []
+    if owner_id is not None:
+        sql += " WHERE p.owner_id = ?"
+        params.append(owner_id)
+    sql += " ORDER BY p.id DESC"
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return [Project.from_row(r) for r in conn.execute(sql, params).fetchall()]
+
+
+# --- Duplicate check (FR-DUP-01, FR-DUP-03) ---
+
+
+def company_key(company: str) -> str:
+    """Normalised company name: "GXS Bank Pte. Ltd." -> "gxs bank".
+
+    Lowercase, punctuation removed, spaces collapsed, then suffix words dropped from the
+    end only (so "Singapore Airlines" stays whole). A name made only of suffixes is kept.
+    """
+    words = _NOT_WORD.sub(" ", company.casefold()).split()
+    while len(words) > 1 and words[-1] in COMPANY_SUFFIXES:
+        words.pop()
+    return " ".join(words)
+
+
+def find_duplicates(
+    conn: sqlite3.Connection, company: str, exclude_project_id: int | None = None
+) -> list[Project]:
+    """Every earlier project with the same company, cancelled ones included (FR-DUP-01).
+
+    All owners are checked. Newest first; `exclude_project_id` leaves out the current one.
+    """
+    key = company_key(company)
+    if not key:
+        return []
+    rows = conn.execute(
+        f"{_PROJECT_SELECT} WHERE p.company_key = ? AND p.id != ? ORDER BY p.id DESC",
+        (key, exclude_project_id if exclude_project_id is not None else -1),
+    ).fetchall()
+    return [Project.from_row(r) for r in rows]
+
+
+def set_company(
+    conn: sqlite3.Connection,
+    project_id: int,
+    company: str,
+    duplicate_of: Iterable[int] = (),
+) -> Project:
+    """Link the company to the project.
+
+    `duplicate_of`: earlier projects with the same company, when the user chose Proceed
+    anyway; the project gets the duplicate flag and links to them (FR-DUP-03).
+    """
+    company = " ".join(company.split())
+    if not company:
+        raise ValueError("company name is empty")
+    linked = sorted(set(duplicate_of) - {project_id})
+    with conn:
+        cur = conn.execute(
+            "UPDATE outreach_project SET company = ?, company_key = ?, is_duplicate = ?, "
+            "updated_at = ? WHERE id = ?",
+            (company, company_key(company), int(bool(linked)), now_utc(), project_id),
+        )
+        if cur.rowcount == 0:
+            raise LookupError(f"no project {project_id}")
+        conn.execute("DELETE FROM duplicate_link WHERE project_id = ?", (project_id,))
+        conn.executemany(
+            "INSERT INTO duplicate_link (project_id, linked_project_id) VALUES (?, ?)",
+            [(project_id, other) for other in linked],
+        )
+    return _must_get(conn, project_id)
+
+
+def linked_projects(conn: sqlite3.Connection, project_id: int) -> list[Project]:
+    """The earlier projects a duplicate project is linked to (FR-DUP-03)."""
+    rows = conn.execute(
+        f"{_PROJECT_SELECT} JOIN duplicate_link d ON d.linked_project_id = p.id "
+        "WHERE d.project_id = ? ORDER BY p.id",
+        (project_id,),
+    ).fetchall()
+    return [Project.from_row(r) for r in rows]
 
 
 # --- Stage outputs: every version kept, never overwritten (FR-EML-04, TR-08) ---
