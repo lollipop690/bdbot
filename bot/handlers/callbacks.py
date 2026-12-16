@@ -12,8 +12,9 @@ from telegram import Update
 from telegram.error import BadRequest
 from telegram.ext import ContextTypes
 
+from bot.handlers.account import on_account_button
 from bot.handlers.common import NEXT_STEP
-from bot.keyboards import EXISTING_PROJECT, MENU, NEW_PROJECT, parse_callback
+from bot.keyboards import ACCOUNT, EXISTING_PROJECT, MENU, NEW_PROJECT, parse_callback
 from orchestrator import flow
 
 log = logging.getLogger(__name__)
@@ -60,6 +61,17 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             await _reply(update, context, ASK_PROJECT_NAME)
         else:
             await _reply(update, context, placeholder_text(label))
+        return
+
+    if action == ACCOUNT and len(args) == 1:
+        # Drop the buttons first, so Reconnect cannot be pressed twice at once.
+        try:
+            await query.edit_message_reply_markup(reply_markup=None)
+        except BadRequest:
+            log.info("could not remove old buttons")
+        if await on_account_button(update, context, args[0]):
+            return
+        await _reply(update, context, STALE_BUTTON)
         return
 
     try:

@@ -29,9 +29,12 @@ CHOOSE_ANOTHER = "Choose another"
 BACK = "Back"
 CANCEL = "Cancel"
 REOPEN = "Reopen"
+RECONNECT = "Reconnect"  # FR-GML-03, FR-GML-04
+DISCONNECT = "Disconnect"  # FR-GML-03
 
 # Callback actions.
 MENU = "menu"
+ACCOUNT = "acct"
 
 
 def callback_data(action: str, *args: str | int) -> str:
@@ -71,3 +74,16 @@ def start_menu() -> InlineKeyboardMarkup:
             [button(EXISTING_PROJECT, MENU, "existing")],
         ]
     )
+
+
+def account_buttons(connected: bool) -> InlineKeyboardMarkup:
+    """/account: Reconnect, plus Disconnect while connected (FR-GML-03)."""
+    row = [button(RECONNECT, ACCOUNT, "reconnect")]
+    if connected:
+        row.append(button(DISCONNECT, ACCOUNT, "disconnect"))
+    return keyboard([row])
+
+
+def reconnect_button() -> InlineKeyboardMarkup:
+    """FR-GML-04: the button on the login-rejected message."""
+    return keyboard([[button(RECONNECT, ACCOUNT, "reconnect")]])

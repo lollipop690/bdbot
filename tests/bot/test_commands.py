@@ -49,7 +49,7 @@ async def _reply_to(cfg, text: str) -> str:
     return send.await_args.kwargs["text"]
 
 
-@pytest.mark.parametrize("command", ["setup", "account", "update_status", "back", "cancel"])
+@pytest.mark.parametrize("command", ["update_status", "back", "cancel"])
 async def test_placeholder_commands_reply__TR_14(cfg, command):
     assert await _reply_to(cfg, f"/{command}") == not_ready_text(f"/{command}")
 

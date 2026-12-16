@@ -23,10 +23,10 @@ from telegram.ext import (
 
 from bot.allowlist import allowlist_guard
 from bot.errors import on_error
+from bot.handlers.account import account_command, setup_command
 from bot.handlers.back import back_command
 from bot.handlers.callbacks import on_button, on_text
 from bot.handlers.cancel import cancel_command
-from bot.handlers.common import not_ready
 from bot.handlers.start import start_command
 from bot.handlers.status import status_command
 from bot.handlers.update_status import update_status_command
@@ -76,9 +76,9 @@ def build_app(cfg: Config, db: sqlite3.Connection) -> Application:
     # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
     app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)
 
-    # TR-14. /setup and /account are built in Stage 4.
-    app.add_handler(CommandHandler("setup", not_ready("/setup")))
-    app.add_handler(CommandHandler("account", not_ready("/account")))
+    # TR-14. /setup and /account connect the Gmail mailbox (FR-GML-01, FR-GML-03).
+    app.add_handler(CommandHandler("setup", setup_command))
+    app.add_handler(CommandHandler("account", account_command))
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("status", status_command))
     app.add_handler(CommandHandler("update_status", update_status_command))
