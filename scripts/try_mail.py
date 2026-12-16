@@ -8,6 +8,10 @@
         from the same company domain or address ("Separate email (new thread)") from
         the last `hours` hours (default 24).
 
+    python scripts/try_mail.py reply <thread-id> <to-address> [hours]
+        Answers their latest message (in the thread or a separate email), in the thread
+        of that latest message (FR-GML-08). Shows the email and asks before sending.
+
 Never run by pytest. The app password is read from .env and never printed.
 """
 
@@ -27,6 +31,7 @@ from tools.mail import (
     OutgoingEmail,
     ReplyWatch,
     get_backend,
+    reply_subject,
 )
 
 USAGE = __doc__
@@ -69,8 +74,50 @@ def check(backend: MailBackend, thread_id: str, address: str, hours: float = 24)
     return 0
 
 
+def reply(
+    backend: MailBackend, thread_id: str, address: str, hours: float = 24, ask=input
+) -> int:
+    """Answer their latest message in its own thread (FR-GML-06, FR-GML-08)."""
+    watch = ReplyWatch(
+        threads=[thread_id],
+        addresses=[address],
+        since=datetime.now(UTC) - timedelta(hours=hours),
+    )
+    found = backend.check_replies(watch)
+    if not found:
+        print("Nothing to answer yet: no reply or separate email found.")
+        return 1
+    oldest = datetime.min.replace(tzinfo=UTC)
+    # Latest by date; on a tie, the one Gmail filed later.
+    latest = max(enumerate(found), key=lambda p: (p[1].message.date or oldest, p[0]))[1]
+    target = latest.message
+    # Every earlier message in that thread goes in References, so mail programs keep it
+    # in the same conversation.
+    references = [m.message_id for m in backend.get_thread(target.thread_id) if m.message_id]
+    print(f"Answering their latest message [{latest.label}]")
+    print(f"    from {target.sender}, subject: {target.subject}")
+    text = ask("Reply text (Enter for a default test text): ").strip()
+    email = OutgoingEmail(
+        to=[target.sender],
+        subject=reply_subject(target.subject),
+        body=text or "Thanks for your reply. This is a BDBot test answer.",
+        in_reply_to=target.message_id,
+        references=references,
+    )
+    print(f"\nFrom:    {backend.address}\nTo:      {target.sender}\nSubject: {email.subject}")
+    print(f"Thread:  {target.thread_id} (the thread of their latest message)\n")
+    if ask("Send this REAL reply now? Type yes to send: ").strip().lower() != "yes":
+        print("Not sent.")
+        return 1
+    sent = backend.send_email(email)
+    print(f"Sent. Thread ID: {sent.thread_id or '(not filed yet)'}")
+    if sent.thread_id and sent.thread_id != target.thread_id:
+        print("Note: Gmail filed it in a different thread than expected.")
+    return 0
+
+
 def main(argv: list[str], ask=input) -> int:
-    if len(argv) < 2 or argv[0] not in ("send", "check"):
+    if len(argv) < 2 or argv[0] not in ("send", "check", "reply"):
         print(USAGE)
         return 2
     try:
@@ -82,6 +129,8 @@ def main(argv: list[str], ask=input) -> int:
             print(USAGE)
             return 2
         hours = float(argv[3]) if len(argv) > 3 else 24
+        if argv[0] == "reply":
+            return reply(backend, argv[1], argv[2], hours, ask)
         return check(backend, argv[1], argv[2], hours)
     except ConfigError as err:
         print(f"Settings problem: {err}")
