@@ -73,13 +73,13 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 
 - Stage 3: the storage skill and the requirements differ; the code follows the requirements. Project has a name and owner (skill had neither); thread state (none, awaiting reply, replied) is kept apart from status (none, meeting set, meeting done, partnered, declined), where the skill mixed them; output kinds are search_round, profile, ranking, brief, email_draft, deck. OK to update the storage-sqlite skill to match?
 - Stage 3: the Data requirements say a changed company or portfolio "deletes later unsent outputs" (FR-NAV-03 "clear"), while the checklist and CLAUDE.md say outputs are "never overwritten". Updates are blocked; deletes are allowed so Stage 5 can clear them. Delete the rows, or keep them and only hide them?
-- Stage 3: project names are capped at 100 characters (not in the requirements; a very long name broke the reply). Keep it?
 
 - Repo is public: old commit 27b5f79 still contains project.json (your name and a Windows path, no secrets). Keep it, or rewrite history and force-push?
 - Approved deviations from the requirements: MAIL_PROVIDER switch with Gmail as test mailbox; optional model and timing settings; public repo; bot answers only in private chats; "/update status" alias; "mailbox" wording for /setup and /account (approved 2026-12-16). Requirement lines still to add.
 
 ## Notes for later stages
 
+- Project names are capped at 100 characters (Keane approved 2026-12-16; not in the requirements yet).
 - Stage 5: portfolios (1-4) and contact helpers are not written yet; validate the 1-4 rule and linkedin.com/in links (also checked in SQL) in the setters. Email drafts: decide whether versions live in the email table, stage_output (email_draft) or both.
 - SQLite calls run on the event loop (fast at this size). Use asyncio.to_thread for heavy reads in the reply check (Stage 8).
 - Old buttons: Stage 2 menu buttons work from any old /start message. When real flows arrive, reject a press if the project is no longer at that stage ("This step is closed.").
