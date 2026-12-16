@@ -2,37 +2,521 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "deck",
   "type": "object",
+  "$defs": {
+    "title": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "title"
+        },
+        "portfolio": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "value_proposition": {
+          "type": "string",
+          "maxLength": 70
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "portfolio",
+        "company",
+        "value_proposition",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "about": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "about"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "points",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "points": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "points"
+        },
+        "portfolio": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "heading": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "portfolio",
+        "heading",
+        "points",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "paragraphs": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "paragraphs"
+        },
+        "portfolio": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "heading": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "portfolio",
+        "heading",
+        "paragraphs",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "section": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "section"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "title",
+        "subtitle",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "project_mentorship": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "project_mentorship"
+        },
+        "project_name": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "partner": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "built": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "mentorship": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "project_name",
+        "partner",
+        "built",
+        "result",
+        "mentorship",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "project_funding": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "project_funding"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 15
+        },
+        "project_team": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "built": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "funding": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "title",
+        "project_team",
+        "built",
+        "result",
+        "funding",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "process": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "process"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "title",
+        "steps",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "timeline"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "summary_line": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 5,
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "title",
+        "summary_line",
+        "stages",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "thank_you": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence on what the slide covers (meeting notes PDF)"
+        },
+        "notes": {
+          "type": "string",
+          "description": "2-4 talking points for this slide"
+        },
+        "type": {
+          "const": "thank_you"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "year": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "type",
+        "phone",
+        "email",
+        "address",
+        "year",
+        "summary",
+        "notes"
+      ],
+      "additionalProperties": false
+    }
+  },
   "properties": {
     "slides": {
       "type": "array",
+      "minItems": 3,
+      "maxItems": 12,
+      "description": "One entry per slide; type picks the template slide (see the deck-builder skill)",
       "items": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "integer",
-            "minimum": 1
+        "oneOf": [
+          {
+            "$ref": "#/$defs/title"
           },
-          "title": {
-            "type": "string"
+          {
+            "$ref": "#/$defs/about"
           },
-          "bullets": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          {
+            "$ref": "#/$defs/points"
           },
-          "notes": {
-            "type": "string",
-            "description": "Talking points for this slide"
+          {
+            "$ref": "#/$defs/paragraphs"
+          },
+          {
+            "$ref": "#/$defs/section"
+          },
+          {
+            "$ref": "#/$defs/project_mentorship"
+          },
+          {
+            "$ref": "#/$defs/project_funding"
+          },
+          {
+            "$ref": "#/$defs/process"
+          },
+          {
+            "$ref": "#/$defs/timeline"
+          },
+          {
+            "$ref": "#/$defs/thank_you"
           }
-        },
-        "required": [
-          "number",
-          "title",
-          "bullets",
-          "notes"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "agenda": {
