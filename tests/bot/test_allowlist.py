@@ -81,7 +81,8 @@ async def test_guard_runs_before_every_handler__NFR_SEC_02(cfg, user_id, handler
     with patch.object(ExtBot, "send_message", new_callable=AsyncMock) as send:
         await app.process_update(message_update(app, user_id, "hello"))
     assert reached.called is handler_runs
+    texts = [c.kwargs["text"] for c in send.await_args_list]
     if refused:
-        assert send.await_args.kwargs["text"] == REFUSAL
+        assert texts == [REFUSAL]  # the refusal and nothing else
     else:
-        send.assert_not_called()
+        assert REFUSAL not in texts

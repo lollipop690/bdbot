@@ -5,6 +5,11 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import ContextTypes
 
+from bot.keyboards import start_menu
+
+START_TEXT = "New or existing outreach project?"
+
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text("BDBot is running.")
+    """Show New outreach project and Existing outreach project (FR-MENU-01)."""
+    await update.effective_message.reply_text(START_TEXT, reply_markup=start_menu())
