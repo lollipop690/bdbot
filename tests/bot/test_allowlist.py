@@ -5,13 +5,18 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from telegram import Update
 from telegram.ext import ApplicationHandlerStop, ExtBot, MessageHandler, filters
 
 from bot.allowlist import REFUSAL, allowlist_guard, is_allowed
-from bot.main import build_app
 
-from .conftest import OWNER_ID, STRANGER_ID, make_callback_update, make_message_update
+from .conftest import (
+    OWNER_ID,
+    STRANGER_ID,
+    make_callback_update,
+    make_message_update,
+    message_update,
+    offline_app,
+)
 
 
 def test_is_allowed__FR_ACC_01():
@@ -64,32 +69,17 @@ async def test_refusal_logs_user_id_only__FR_ACC_01(context, caplog):
     assert "secret plans" not in caplog.text
 
 
-def _real_update(app, user_id: int, text: str = "/start") -> Update:
-    data = {
-        "update_id": 1,
-        "message": {
-            "message_id": 1,
-            "date": 0,
-            "chat": {"id": user_id, "type": "private"},
-            "from": {"id": user_id, "is_bot": False, "first_name": "X"},
-            "text": text,
-        },
-    }
-    return Update.de_json(data, app.bot)
-
-
 @pytest.mark.parametrize(
     ("user_id", "handler_runs", "refused"),
     [(OWNER_ID, True, False), (STRANGER_ID, False, True)],
 )
 async def test_guard_runs_before_every_handler__NFR_SEC_02(cfg, user_id, handler_runs, refused):
     """Through the real Application: a stranger's update never reaches a handler."""
-    app = build_app(cfg)
+    app = offline_app(cfg)
     reached = AsyncMock()
-    app.add_handler(MessageHandler(filters.ALL, reached))
-    app._initialized = True  # skip initialize(): it would call Telegram
+    app.add_handler(MessageHandler(filters.ALL, reached), group=1)
     with patch.object(ExtBot, "send_message", new_callable=AsyncMock) as send:
-        await app.process_update(_real_update(app, user_id))
+        await app.process_update(message_update(app, user_id, "hello"))
     assert reached.called is handler_runs
     if refused:
         assert send.await_args.kwargs["text"] == REFUSAL

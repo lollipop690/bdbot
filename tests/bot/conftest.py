@@ -67,3 +67,37 @@ def make_callback_update(user_id: int, data: str):
     update.effective_message = query.message
     update.message = None
     return update
+
+
+def offline_app(cfg):
+    """A real Application ready for process_update, without calling Telegram.
+
+    initialize() would call getMe; instead set the bot user and mark it ready.
+    """
+    from telegram import User
+
+    from bot.main import build_app
+
+    app = build_app(cfg)
+    app.bot._bot_user = User(id=1, is_bot=True, first_name="BDBot", username="bdbot_test_bot")
+    app._initialized = True
+    return app
+
+
+def message_update(app, user_id: int, text: str):
+    """A real Update for a private text message (commands get a bot_command entity)."""
+    entities = []
+    if text.startswith("/"):
+        entities = [{"type": "bot_command", "offset": 0, "length": len(text.split()[0])}]
+    data = {
+        "update_id": 1,
+        "message": {
+            "message_id": 1,
+            "date": 0,
+            "chat": {"id": user_id, "type": "private"},
+            "from": {"id": user_id, "is_bot": False, "first_name": "X"},
+            "text": text,
+            "entities": entities,
+        },
+    }
+    return Update.de_json(data, app.bot)

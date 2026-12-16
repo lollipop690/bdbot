@@ -1,0 +1,53 @@
+"""Commands registered in Telegram and routed to handlers (TR-14)."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from telegram.ext import ExtBot
+
+from bot.handlers.common import not_ready_text
+from bot.main import COMMANDS, build_app, post_init
+
+from .conftest import OWNER_ID, message_update, offline_app
+
+TR_14_COMMANDS = ["setup", "account", "start", "status", "update_status", "back", "cancel"]
+
+
+def test_command_list_matches_tr_14():
+    assert [name for name, _ in COMMANDS] == TR_14_COMMANDS
+    for name, text in COMMANDS:
+        assert 1 <= len(text) <= 256 and name.islower()
+
+
+async def test_post_init_registers_commands__TR_14(cfg):
+    app = build_app(cfg)
+    with patch.object(ExtBot, "set_my_commands", new_callable=AsyncMock) as set_cmds:
+        await post_init(app)
+    sent = set_cmds.await_args.args[0]
+    assert [c.command for c in sent] == TR_14_COMMANDS
+
+
+def test_build_app_uses_post_init__TR_14(cfg):
+    assert build_app(cfg).post_init is post_init
+
+
+async def _reply_to(cfg, text: str) -> str:
+    app = offline_app(cfg)
+    with patch.object(ExtBot, "send_message", new_callable=AsyncMock) as send:
+        await app.process_update(message_update(app, OWNER_ID, text))
+    return send.await_args.kwargs["text"]
+
+
+@pytest.mark.parametrize("command", ["setup", "account", "status", "update_status", "back", "cancel"])
+async def test_placeholder_commands_reply__TR_14(cfg, command):
+    assert await _reply_to(cfg, f"/{command}") == not_ready_text(f"/{command}")
+
+
+async def test_update_status_with_space__TR_14(cfg):
+    assert await _reply_to(cfg, "/update status") == not_ready_text("/update_status")
+
+
+async def test_unknown_command_says_what_to_do(cfg):
+    assert "/start" in await _reply_to(cfg, "/nonsense")

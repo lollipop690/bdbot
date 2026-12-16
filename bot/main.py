@@ -8,24 +8,75 @@ from __future__ import annotations
 import logging
 import sys
 
-from telegram import Update
-from telegram.ext import Application, TypeHandler
+from telegram import BotCommand, Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    TypeHandler,
+    filters,
+)
 
 from bot.allowlist import allowlist_guard
+from bot.handlers.back import back_command
+from bot.handlers.cancel import cancel_command
+from bot.handlers.common import not_ready
+from bot.handlers.start import start_command
+from bot.handlers.status import status_command
+from bot.handlers.update_status import update_status_command
 from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
 
 log = logging.getLogger("bdbot")
 
+# TR-14: the command menu shown in Telegram, in this order (wording from the workflow doc).
+COMMANDS: tuple[tuple[str, str], ...] = (
+    ("setup", "Register the bot and connect your mailbox"),
+    ("account", "Show the connected mailbox; Reconnect or Disconnect"),
+    ("start", "Open the start menu: new or existing outreach project"),
+    ("status", "List your projects with stage and status"),
+    ("update_status", "Set project status: meeting set, meeting done, partnered, declined"),
+    ("back", "Go back to an earlier stage (until the email is sent)"),
+    ("cancel", "Cancel the open project (it can be reopened)"),
+)
+
+
+async def post_init(app: Application) -> None:
+    """Register the command list in Telegram once the bot has started (TR-14)."""
+    await app.bot.set_my_commands([BotCommand(name, text) for name, text in COMMANDS])
+    log.info("commands registered in Telegram")
+
 
 def build_app(cfg: Config) -> Application:
     """Build the Telegram application with every handler registered."""
-    app = Application.builder().token(cfg.telegram_bot_token).build()
+    app = Application.builder().token(cfg.telegram_bot_token).post_init(post_init).build()
     app.bot_data["cfg"] = cfg
 
     # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
     app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)
+
+    # TR-14. /setup and /account are built in Stage 4.
+    app.add_handler(CommandHandler("setup", not_ready("/setup")))
+    app.add_handler(CommandHandler("account", not_ready("/account")))
+    app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(CommandHandler("status", status_command))
+    app.add_handler(CommandHandler("update_status", update_status_command))
+    # "/update status" typed with a space also works.
+    app.add_handler(
+        MessageHandler(filters.Regex(r"(?i)^/update\s+status\s*$"), update_status_command)
+    )
+    app.add_handler(CommandHandler("back", back_command))
+    app.add_handler(CommandHandler("cancel", cancel_command))
+    app.add_handler(MessageHandler(filters.COMMAND, unknown_command))
     return app
+
+
+async def unknown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.effective_message.reply_text(
+        "I do not know that command. Tap the menu button to see the commands, "
+        "or send /start to open the menu."
+    )
 
 
 def main() -> int:
