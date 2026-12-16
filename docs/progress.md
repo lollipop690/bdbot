@@ -57,10 +57,9 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 
 ## Questions for Keane
 
-- Stage 2 extras, beyond the requirements: the bot only answers in private chats (silent in groups, even for you); "/update status" with a space works like /update_status; /setup and /account descriptions say "mailbox" (Gmail first). OK to keep?
 
 - Repo is public: old commit 27b5f79 still contains project.json (your name and a Windows path, no secrets). Keep it, or rewrite history and force-push?
-- Approved deviations from the requirements: MAIL_PROVIDER switch with Gmail as test mailbox; optional model and timing settings; public repo. Requirement lines still to add.
+- Approved deviations from the requirements: MAIL_PROVIDER switch with Gmail as test mailbox; optional model and timing settings; public repo; bot answers only in private chats; "/update status" alias; "mailbox" wording for /setup and /account (approved 2026-12-16). Requirement lines still to add.
 
 ## Notes for later stages
 
