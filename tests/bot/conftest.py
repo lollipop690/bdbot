@@ -22,8 +22,8 @@ def cfg() -> Config:
         token_encryption_key=Fernet.generate_key().decode(),
         allowlist_telegram_ids=(OWNER_ID,),
         mail_provider="gmail",
-        gmail_client_id="id",
-        gmail_client_secret="secret",
+        gmail_address="bot@gmail.com",
+        gmail_app_password="testpassword",
     )
 
 

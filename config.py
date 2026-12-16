@@ -7,6 +7,7 @@ Error messages name the missing or wrong settings but never print their values.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +29,7 @@ REQUIRED = (
 
 # Only the chosen mail provider's settings are required.
 MAIL_SETTINGS = {
-    "gmail": ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET"),
+    "gmail": ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"),  # TR-17: SMTP + IMAP with an app password
     "outlook": ("MS_CLIENT_ID", "MS_TENANT_ID"),
 }
 
@@ -46,6 +47,8 @@ DEFAULTS = {
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
+_EMAIL = re.compile(r"^[^@\s,]+@[^@\s,]+\.[^@\s,]+$")
+
 
 class ConfigError(Exception):
     """A setting is missing or wrong. The message says what to fix."""
@@ -58,8 +61,10 @@ class Config:
     token_encryption_key: str = field(repr=False)
     allowlist_telegram_ids: tuple[int, ...]
     mail_provider: str
-    gmail_client_id: str | None = field(default=None, repr=False)
-    gmail_client_secret: str | None = field(default=None, repr=False)
+    gmail_address: str | None = None
+    gmail_app_password: str | None = field(default=None, repr=False)  # NFR-SEC-05
+    # FR-GML-05: while not empty, mail may go only to these addresses (lowercase).
+    gmail_test_recipients: tuple[str, ...] = ()
     ms_client_id: str | None = field(default=None, repr=False)
     ms_tenant_id: str | None = field(default=None, repr=False)
     model_provider: str = DEFAULTS["MODEL_PROVIDER"]
@@ -80,7 +85,7 @@ class Config:
             self.telegram_bot_token,
             self.anthropic_api_key,
             self.token_encryption_key,
-            self.gmail_client_secret,
+            self.gmail_app_password,
         ]
         return [v for v in values if v]
 
@@ -99,6 +104,17 @@ def _parse_ids(raw: str) -> tuple[int, ...]:
         # Negative IDs are group chats; only people may be allowlisted (FR-ACC-01).
         raise ConfigError("ALLOWLIST_TELEGRAM_IDS must be user IDs (more than 0), not group IDs.")
     return tuple(dict.fromkeys(ids))  # drop duplicates, keep order
+
+
+def _parse_addresses(raw: str) -> tuple[str, ...]:
+    parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
+    bad = [p for p in parts if not _EMAIL.match(p)]
+    if bad:
+        raise ConfigError(
+            "GMAIL_TEST_RECIPIENTS must be email addresses, comma-separated. "
+            f"Not an email address: {', '.join(bad)}"
+        )
+    return tuple(dict.fromkeys(parts))
 
 
 def _positive_int(name: str, raw: str) -> int:
@@ -140,6 +156,9 @@ def load_config(env: Mapping[str, str] | None = None, env_file: Path | None = No
             + ". Copy .env.example to .env and fill them in."
         )
 
+    if mail_provider == "gmail" and not _EMAIL.match(get("GMAIL_ADDRESS")):
+        raise ConfigError("GMAIL_ADDRESS must be the Gmail address the bot sends from.")
+
     key = get("TOKEN_ENCRYPTION_KEY")
     try:
         Fernet(key.encode())
@@ -165,8 +184,10 @@ def load_config(env: Mapping[str, str] | None = None, env_file: Path | None = No
         token_encryption_key=key,
         allowlist_telegram_ids=_parse_ids(get("ALLOWLIST_TELEGRAM_IDS")),  # FR-ACC-01
         mail_provider=mail_provider,
-        gmail_client_id=get("GMAIL_CLIENT_ID") or None,
-        gmail_client_secret=get("GMAIL_CLIENT_SECRET") or None,
+        gmail_address=get("GMAIL_ADDRESS").lower() or None,
+        # Google shows the app password in groups of 4 with spaces; Gmail wants it without.
+        gmail_app_password=get("GMAIL_APP_PASSWORD").replace(" ", "") or None,
+        gmail_test_recipients=_parse_addresses(get("GMAIL_TEST_RECIPIENTS")),
         ms_client_id=get("MS_CLIENT_ID") or None,
         ms_tenant_id=get("MS_TENANT_ID") or None,
         model_provider=model_provider,

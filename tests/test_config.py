@@ -13,8 +13,8 @@ def base_env(**changes: str) -> dict[str, str]:
         "TOKEN_ENCRYPTION_KEY": KEY,
         "ALLOWLIST_TELEGRAM_IDS": "111, 222",
         "MAIL_PROVIDER": "gmail",
-        "GMAIL_CLIENT_ID": "fake-id.apps.googleusercontent.com",
-        "GMAIL_CLIENT_SECRET": "fake-gmail-secret",
+        "GMAIL_ADDRESS": "Bot@Gmail.com",
+        "GMAIL_APP_PASSWORD": "abcd efgh ijkl mnop",
     }
     env.update(changes)
     return env
@@ -56,19 +56,47 @@ def test_lists_every_missing_value_without_printing_secrets():
     msg = str(err.value)
     assert "TELEGRAM_BOT_TOKEN" in msg and "ANTHROPIC_API_KEY" in msg
     assert "Copy .env.example to .env" in msg
-    assert "fake-gmail-secret" not in msg
+    assert "abcd" not in msg
 
 
 def test_gmail_needs_gmail_settings():
     env = base_env()
-    del env["GMAIL_CLIENT_SECRET"]
-    with pytest.raises(ConfigError, match="GMAIL_CLIENT_SECRET"):
+    del env["GMAIL_APP_PASSWORD"]
+    with pytest.raises(ConfigError, match="GMAIL_APP_PASSWORD"):
         load_config(env)
+
+
+def test_gmail_settings_cleaned__TR_17():
+    cfg = load_config(base_env())
+    assert cfg.gmail_address == "bot@gmail.com"
+    assert cfg.gmail_app_password == "abcdefghijklmnop"
+    assert cfg.gmail_test_recipients == ()
+
+
+def test_app_password_is_secret__NFR_SEC_05():
+    cfg = load_config(base_env())
+    assert "abcdefghijklmnop" in cfg.secret_values()
+    assert "abcdefghijklmnop" not in repr(cfg)
+
+
+def test_gmail_address_must_be_email():
+    with pytest.raises(ConfigError, match="GMAIL_ADDRESS"):
+        load_config(base_env(GMAIL_ADDRESS="not-an-email"))
+
+
+def test_test_recipients_parsed__FR_GML_05():
+    cfg = load_config(base_env(GMAIL_TEST_RECIPIENTS=" Me@Gmail.com, other@gmail.com ,me@gmail.com"))
+    assert cfg.gmail_test_recipients == ("me@gmail.com", "other@gmail.com")
+
+
+def test_test_recipients_rejects_bad_address__FR_GML_05():
+    with pytest.raises(ConfigError, match="not-an-address"):
+        load_config(base_env(GMAIL_TEST_RECIPIENTS="me@gmail.com, not-an-address"))
 
 
 def test_outlook_needs_ms_settings_not_gmail():
     env = base_env(MAIL_PROVIDER="outlook")
-    del env["GMAIL_CLIENT_ID"], env["GMAIL_CLIENT_SECRET"]
+    del env["GMAIL_ADDRESS"], env["GMAIL_APP_PASSWORD"]
     with pytest.raises(ConfigError, match="MS_CLIENT_ID, MS_TENANT_ID"):
         load_config(env)
     cfg = load_config({**env, "MS_CLIENT_ID": "cid", "MS_TENANT_ID": "tid"})
