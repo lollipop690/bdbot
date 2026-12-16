@@ -18,6 +18,8 @@ from storage.models import ChatState, Project, StageOutput
 # Stage output types (Data requirements: stage_output).
 OUTPUT_KINDS = ("search_round", "profile", "ranking", "brief", "email_draft", "deck")
 
+MAX_PROJECT_NAME = 100  # keeps replies and /status lines short
+
 # Words dropped from the end of a company name before comparing (FR-DUP-01).
 COMPANY_SUFFIXES = frozenset(
     {"pte", "ltd", "limited", "inc", "corp", "singapore", "sg", "group", "holdings"}
@@ -50,6 +52,8 @@ def create_project(
     name = " ".join(name.split())
     if not name:
         raise ValueError("project name is empty")
+    if len(name) > MAX_PROJECT_NAME:
+        raise ValueError(f"project name is longer than {MAX_PROJECT_NAME} characters")
     ensure_user(conn, owner_id, owner_name)
     now = now_utc()
     with conn:

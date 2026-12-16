@@ -59,3 +59,45 @@ def test_user_name_updates(conn):
     create_project(conn, "P", OWNER, "Keane")
     ensure_user(conn, OWNER, "Keane L")
     assert list_projects(conn)[0].owner_name == "Keane L"
+
+
+def test_long_name_rejected(conn):
+    with pytest.raises(ValueError):
+        create_project(conn, "x" * 101, OWNER, "Keane")
+    assert create_project(conn, "x" * 100, OWNER, "Keane").name == "x" * 100
+
+
+def test_projects_never_deleted(conn):
+    import sqlite3
+
+    p = create_project(conn, "Keep", OWNER, "Keane")
+    with pytest.raises(sqlite3.IntegrityError, match="never deleted"):
+        conn.execute("DELETE FROM outreach_project WHERE id = ?", (p.id,))
+
+
+@pytest.mark.parametrize("column", ["stage", "cancelled_at_stage"])
+def test_unknown_stage_rejected(conn, column):
+    import sqlite3
+
+    p = create_project(conn, "P", OWNER, "Keane")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(f"UPDATE outreach_project SET {column} = 'reasearch' WHERE id = ?", (p.id,))
+
+
+def test_cancelled_at_stage_cannot_be_cancelled(conn):
+    import sqlite3
+
+    p = create_project(conn, "P", OWNER, "Keane")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "UPDATE outreach_project SET cancelled_at_stage = 'cancelled' WHERE id = ?", (p.id,)
+        )
+
+
+def test_stage_values_match_enum(conn):
+    """Every Stage value is accepted by the schema."""
+    from orchestrator.stages import Stage
+
+    p = create_project(conn, "P", OWNER, "Keane")
+    for stage in Stage:
+        conn.execute("UPDATE outreach_project SET stage = ? WHERE id = ?", (stage.value, p.id))

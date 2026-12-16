@@ -19,8 +19,10 @@ CREATE TABLE outreach_project (
     company            TEXT,                         -- empty until chosen
     company_key        TEXT,                         -- normalised company, for FR-DUP-01
     is_duplicate       INTEGER NOT NULL DEFAULT 0 CHECK (is_duplicate IN (0, 1)),  -- FR-DUP-03
-    stage              TEXT NOT NULL DEFAULT 'draft',
-    cancelled_at_stage TEXT,                         -- stage before cancel (FR-NAV-04, 05)
+    stage              TEXT NOT NULL DEFAULT 'draft' CHECK (stage IN (
+        'draft', 'find', 'research', 'match', 'brief', 'email', 'pitch', 'deck_ready', 'cancelled')),
+    cancelled_at_stage TEXT CHECK (cancelled_at_stage IN (           -- for Reopen (FR-NAV-04, 05)
+        'draft', 'find', 'research', 'match', 'brief', 'email', 'pitch', 'deck_ready')),
     thread_state       TEXT NOT NULL DEFAULT 'none'
         CHECK (thread_state IN ('none', 'awaiting_reply', 'replied')),
     status             TEXT NOT NULL DEFAULT 'none'
@@ -36,6 +38,8 @@ CREATE TABLE outreach_project (
 );
 CREATE INDEX idx_project_company_key ON outreach_project(company_key);
 CREATE INDEX idx_project_owner ON outreach_project(owner_id, id);
+CREATE TRIGGER outreach_project_no_delete BEFORE DELETE ON outreach_project
+BEGIN SELECT RAISE(ABORT, 'projects are never deleted'); END;
 
 -- FR-DUP-03: a project that proceeded with a duplicate company links to the earlier projects.
 CREATE TABLE duplicate_link (
@@ -66,7 +70,7 @@ CREATE TABLE contact (
     name         TEXT NOT NULL,
     role         TEXT,
     email        TEXT,                               -- only if published
-    linkedin_url TEXT,                               -- linkedin.com/in only, optional
+    linkedin_url TEXT CHECK (linkedin_url IS NULL OR linkedin_url LIKE 'https://%linkedin.com/in/%'),
     source_url   TEXT NOT NULL,
     created_at   TEXT NOT NULL
 );
@@ -86,7 +90,8 @@ CREATE TABLE email (
     mail_message_id TEXT,
     conversation_id TEXT,
     created_at      TEXT NOT NULL,
-    sent_at         TEXT
+    sent_at         TEXT,
+    UNIQUE (project_id, kind, version)
 );
 CREATE INDEX idx_email_project ON email(project_id, kind);
 CREATE TRIGGER email_sent_no_update BEFORE UPDATE ON email WHEN OLD.status = 'sent'

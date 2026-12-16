@@ -126,3 +126,19 @@ async def test_stranger_cannot_create__FR_ACC_01(cfg, db):
     with patch.object(ExtBot, "send_message", new_callable=AsyncMock):
         await app.process_update(message_update(app, 999, "Sneaky"))
     assert data.list_projects(db) == []
+
+
+async def test_long_name_asks_again(context, db):
+    from bot.handlers.callbacks import NAME_TOO_LONG
+
+    await on_button(make_callback_update(OWNER_ID, "menu:new"), context)
+    update = make_message_update(OWNER_ID, "x" * 101)
+    await on_text(update, context)
+    update.effective_message.reply_text.assert_awaited_once_with(NAME_TOO_LONG)
+    assert data.list_projects(db) == []
+    await on_text(make_message_update(OWNER_ID, "Short"), context)
+    assert [p.name for p in data.list_projects(db)] == ["Short"]
+
+
+def test_split_messages_never_empty():
+    assert "" not in split_messages(["z" * 150, "a"], limit=100)

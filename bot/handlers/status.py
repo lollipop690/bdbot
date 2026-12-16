@@ -30,7 +30,8 @@ def split_messages(lines: list[str], limit: int = MAX_MESSAGE) -> list[str]:
         line = line[:limit]
         candidate = f"{current}\n{line}" if current else line
         if len(candidate) > limit:
-            messages.append(current)
+            if current:
+                messages.append(current)
             current = line
         else:
             current = candidate

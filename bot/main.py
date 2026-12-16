@@ -32,7 +32,7 @@ from bot.handlers.status import status_command
 from bot.handlers.update_status import update_status_command
 from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
-from storage.db import connect
+from orchestrator.flow import open_database
 
 log = logging.getLogger("bdbot")
 
@@ -113,7 +113,7 @@ def main() -> int:
         len(cfg.allowlist_telegram_ids),
     )
 
-    db = connect(DATA_DIR / "bdbot.db")  # applies new migrations
+    db = open_database(DATA_DIR / "bdbot.db")  # applies new migrations
     log.info("database ready")
     try:
         app = build_app(cfg, db)

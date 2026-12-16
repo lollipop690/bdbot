@@ -9,16 +9,24 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from pathlib import Path
 
+from storage.db import connect
 from storage.models import Project
 from tools import data
 
 AWAIT_PROJECT_NAME = "project_name"
+MAX_NAME = data.MAX_PROJECT_NAME
+
+
+def open_database(path: Path) -> sqlite3.Connection:
+    """Open the project database and apply new migrations (called once at start-up)."""
+    return connect(path)
 
 
 @dataclass(frozen=True)
 class TextResult:
-    """What happened to a text message: `kind` is "created" or "not_waiting"."""
+    """What happened to a text message: `kind` is "created", "name_too_long" or "not_waiting"."""
 
     kind: str
     project: Project | None = None
@@ -44,6 +52,8 @@ def handle_text(
     state = data.get_chat_state(conn, chat_id)
     if state is None or state.awaiting != AWAIT_PROJECT_NAME or not text.strip():
         return TextResult("not_waiting")
+    if len(" ".join(text.split())) > data.MAX_PROJECT_NAME:
+        return TextResult("name_too_long")  # still waiting for a name
     # FR-MENU-02: any name, no duplicate check on names.
     project = data.create_project(conn, text, user_id, user_name)
     data.set_chat_state(conn, chat_id, project.id, None)

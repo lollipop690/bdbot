@@ -22,6 +22,9 @@ MENU_CHOICES = {"new": NEW_PROJECT, "existing": EXISTING_PROJECT}
 STALE_BUTTON = f"This button no longer works. {NEXT_STEP}"
 TEXT_HINT = f"I am not waiting for any text right now. {NEXT_STEP}"
 ASK_PROJECT_NAME = "Type a name for the new project."
+NAME_TOO_LONG = (
+    f"That name is too long ({flow.MAX_NAME} characters at most). Type a shorter name."
+)
 
 
 def project_saved_text(name: str) -> str:
@@ -78,5 +81,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
     if result.kind == "created" and result.project is not None:
         await update.effective_message.reply_text(project_saved_text(result.project.name))
+    elif result.kind == "name_too_long":
+        await update.effective_message.reply_text(NAME_TOO_LONG)
     else:
         await update.effective_message.reply_text(TEXT_HINT)

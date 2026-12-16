@@ -81,3 +81,39 @@ def test_sent_email_cannot_be_edited(conn, email_id):
 def test_draft_email_can_be_edited(conn, email_id):
     conn.execute("UPDATE email SET body = 'v1 fix' WHERE id = ?", (email_id,))
     assert conn.execute("SELECT body FROM email").fetchone()[0] == "v1 fix"
+
+
+def test_log_send_keeps_cc__FR_ACC_03(conn, project_id, email_id):
+    row_id = log_send(conn, email_id, project_id, OWNER, ["a@x.com"], ["b@x.com"], "Hello")
+    row = conn.execute("SELECT cc_json FROM send_log WHERE id = ?", (row_id,)).fetchone()
+    assert row[0] == '["b@x.com"]'
+
+
+def test_email_version_unique(conn, project_id, email_id):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO email (project_id, kind, version, subject, body, created_at) "
+            "VALUES (?, 'outreach', 1, 'Again', 'Body', 'now')",
+            (project_id,),
+        )
+
+
+@pytest.mark.parametrize(
+    ("url", "ok"),
+    [
+        (None, True),
+        ("https://www.linkedin.com/in/someone", True),
+        ("https://www.linkedin.com/company/acme", False),
+        ("https://example.com/in/x", False),
+    ],
+)
+def test_contact_linkedin_profile_links_only__NFR_COMP_01(conn, project_id, url, ok):
+    sql = (
+        "INSERT INTO contact (project_id, name, linkedin_url, source_url, created_at) "
+        "VALUES (?, 'A', ?, 'https://acme.com/team', 'now')"
+    )
+    if ok:
+        conn.execute(sql, (project_id, url))
+    else:
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(sql, (project_id, url))
