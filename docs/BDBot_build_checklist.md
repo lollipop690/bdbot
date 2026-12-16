@@ -153,18 +153,18 @@ The bot uses your personal Gmail through SMTP and IMAP with an app password. NTU
 
 - [x] [You] Turn on 2-Step Verification in your Google account.
 - [x] [You] Create an app password named `BDBot` at myaccount.google.com/apppasswords.
-- [ ] [You] Put `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in `.env`. While testing, also put your test addresses in `GMAIL_TEST_RECIPIENTS`; leave it empty to send to anyone.
-- [ ] [Agent] Add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `GMAIL_TEST_RECIPIENTS` to `config.py` and `.env.example` in place of the Gmail client ID and secret (NFR-SEC-05).
-- [ ] [Agent] Write the mail layer in `tools/mail.py` with the backend picked by `MAIL_PROVIDER` (TR-18).
-- [ ] [Agent] Write `tools/gmail.py`: `send_email` (returns the thread ID; follow-ups in a chosen thread), `get_thread`, `check_replies` (same-thread replies and separate emails from the company's domain). Use a fake mail server in tests (FR-GML-06, FR-GML-07, TR-17).
-- [ ] [Agent] Add migration `002`: the `project_thread` table, with helpers to add, list, link and unlink threads and to find the thread of the latest reply (FR-GML-07, FR-GML-08).
-- [ ] [Agent] Write `/setup`: check the login and reply "Gmail connected: <address>", or explain the fix (FR-GML-01, FR-GML-02).
-- [ ] [Agent] Write `/account` with Reconnect and Disconnect (FR-GML-03).
-- [ ] [Agent] Refuse To or CC addresses outside `GMAIL_TEST_RECIPIENTS` while it is set (FR-GML-05).
-- [ ] [Agent] Handle a rejected login: message you with Reconnect; pause sending and reply checks; keep drafts (FR-GML-04, NFR-INT-01).
-- [ ] [Agent] Write `scripts/try_mail.py`: send one test email (asks first), then print the replies in its thread and any separate emails from the same domain or address.
-- [ ] [You] Run `/setup` in Telegram and check it says "Gmail connected".
-- [ ] [You] Run `scripts/try_mail.py`; reply to the email, and send a fresh email from another test address at the same domain (or the same address). Run it again and check the reply shows as "same thread" and the fresh email as "separate email".
+- [x] [You] Put `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD` in `.env`. While testing, also put your test addresses in `GMAIL_TEST_RECIPIENTS`; leave it empty to send to anyone.
+- [x] [Agent] Add `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` and `GMAIL_TEST_RECIPIENTS` to `config.py` and `.env.example` in place of the Gmail client ID and secret (NFR-SEC-05).
+- [x] [Agent] Write the mail layer in `tools/mail.py` with the backend picked by `MAIL_PROVIDER` (TR-18).
+- [x] [Agent] Write `tools/gmail.py`: `send_email` (returns the thread ID; follow-ups in a chosen thread), `get_thread`, `check_replies` (same-thread replies and separate emails from the company's domain). Use a fake mail server in tests (FR-GML-06, FR-GML-07, TR-17).
+- [x] [Agent] Add migration `002`: the `project_thread` table, with helpers to add, list, link and unlink threads and to find the thread of the latest reply (FR-GML-07, FR-GML-08).
+- [x] [Agent] Write `/setup`: check the login and reply "Gmail connected: <address>", or explain the fix (FR-GML-01, FR-GML-02).
+- [x] [Agent] Write `/account` with Reconnect and Disconnect (FR-GML-03).
+- [x] [Agent] Refuse To or CC addresses outside `GMAIL_TEST_RECIPIENTS` while it is set (FR-GML-05).
+- [x] [Agent] Handle a rejected login: message you with Reconnect; pause sending and reply checks; keep drafts (FR-GML-04, NFR-INT-01).
+- [x] [Agent] Write `scripts/try_mail.py`: send one test email (asks first), then print the replies in its thread and any separate emails from the same domain or address.
+- [x] [You] Run `/setup` in Telegram and check it says "Gmail connected".
+- [x] [You] Run `scripts/try_mail.py`; reply to the email, and send a fresh email from another test address at the same domain (or the same address). Run it again and check the reply shows as "same thread" and the fresh email as "separate email".
 
 **Done when:** `/setup` connects your Gmail from Telegram, a test email reaches your inbox, and the reply and the separate email are both read back with the right labels.
 

@@ -10,7 +10,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
-| 4 Registration and Gmail | Waiting for Keane | 2026-12-16 | Built on branch stage-4; Keane fills .env, runs /setup and try_mail.py |
+| 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main (not pushed). Reconnect notice is wired in Stages 5/8 |
 | 5 Orchestrator and flow | Not started | | |
 | 6 Agents (Claude) | Not started | | |
 | 7 Files | Not started | | |
@@ -56,6 +56,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 4 — /setup, /account (Reconnect, Disconnect), test-address guard, rejected login pauses mail — 913a4ed
 - stage 4 — scripts/try_mail.py — 84b1ec7
 - stage 4 — extra tests and review fixes — ecbb314, 5edb397
+- stage 4 — try_mail.py reply (answer their latest message in its thread) — cf9f73d
 
 ## Requirement coverage
 
@@ -78,7 +79,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-DUP-03 | Storage side covered | tools/data.py set_company, linked_projects; duplicate_link table | tests/tools/test_duplicates.py | Proceed anyway button in Stage 5 |
 | FR-NAV-03 | Storage side covered | tools/data.py set_company, _delete_company_outputs | tests/tools/test_duplicates.py | Back flow in Stage 5; file deletion in Stage 7 |
 | FR-ACC-03 | Storage side covered | send_log table (insert-only), tools/data.py log_send | tests/tools/test_logs.py | Called on send in Stage 8 |
-| FR-GML-01 | Covered | auth/mailbox.py connect, tools/gmail.py verify_login, bot/handlers/account.py | tests/auth/test_mailbox.py, tests/bot/test_account.py, tests/tools/test_gmail.py | Live /setup waits for Keane |
+| FR-GML-01 | Covered (live-tested) | auth/mailbox.py connect, tools/gmail.py verify_login, bot/handlers/account.py | tests/auth/test_mailbox.py, tests/bot/test_account.py, tests/tools/test_gmail.py | |
 | FR-GML-02 | Covered | bot/handlers/account.py REJECTED | tests/bot/test_account.py, tests/auth/test_mailbox.py | |
 | FR-GML-03 | Covered | /account, auth/mailbox.py disconnect | tests/bot/test_account.py | |
 | FR-GML-04 | Helper done | auth/mailbox.py login_rejected, LoginRejected; send_reconnect_notice | tests/auth/test_mailbox.py, tests/bot/test_account.py | Called from the send step (Stage 5/8) and reply job (Stage 8) |
@@ -100,6 +101,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 
 ## Notes for later stages
 
+- Gmail setup lesson (2026-12-16): GMAIL_APP_PASSWORD must be the 16-letter app password (needs 2-Step Verification on), not the Gmail password. Gmail answered the wrong password by closing the connection, which looked like "unreachable". Consider a config check that it is 16 letters (offered, not built).
 - Stage 5/8: catch auth.mailbox.LoginRejected and call bot.handlers.account.send_reconnect_notice when notify_owner is True; catch MailboxNotReady ("run /setup, then send"), RecipientNotAllowed (name the address), MailMaybeSent ("check Sent Mail before sending again") and keep the draft unsent. Save SentEmail.thread_id with data.add_thread(..., "sent"); if it is None, look it up later. SentEmail.refused lists addresses Gmail would not deliver to.
 - TOKEN_ENCRYPTION_KEY is still required by config but only the optional Outlook mailbox (Stage 12) uses it.
 - try_mail.py runs from the venv in WSL (scripts/ is not in the Docker image).
@@ -122,3 +124,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 3 — schema and migrations, versioned outputs, project helpers, duplicate check, insert-only logs, New project → name → /status; 152 tests pass; code review and requirements check done, fixes applied — Keane runs the [Review] check.
 - 2026-12-16 — Stage 3 — Keane's review passed (project created from Telegram, shown in /status); checklist ticked; stage-3 merged into main — next is Stage 4 (needs the Google Cloud setup for Gmail first).
 - 2026-12-16 — Stage 4 — Gmail requirements and checklist approved; mail layer, Gmail SMTP + IMAP backend, migration 002, /setup, /account, guard, rejected-login pause, try_mail.py; 232 tests pass; code review and requirements check done, fixes applied — Keane fills .env, runs /setup and try_mail.py.
+- 2026-12-16 — Stage 4 — Keane turned on 2-Step Verification, set the app password, and ran the live tests (send, check, reply across threads); all Stage 4 items ticked; stage-4 merged into main — next is Stage 5, in a fresh session.
