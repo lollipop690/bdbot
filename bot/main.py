@@ -19,6 +19,7 @@ from telegram.ext import (
 )
 
 from bot.allowlist import allowlist_guard
+from bot.errors import on_error
 from bot.handlers.back import back_command
 from bot.handlers.cancel import cancel_command
 from bot.handlers.common import not_ready
@@ -69,6 +70,8 @@ def build_app(cfg: Config) -> Application:
     app.add_handler(CommandHandler("back", back_command))
     app.add_handler(CommandHandler("cancel", cancel_command))
     app.add_handler(MessageHandler(filters.COMMAND, unknown_command))
+
+    app.add_error_handler(on_error)  # NFR-USE-02
     return app
 
 
