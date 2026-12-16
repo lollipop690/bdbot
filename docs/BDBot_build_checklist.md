@@ -138,12 +138,12 @@ bdbot/
 
 ## Stage 3: Storage
 
-- [ ] [Agent] Create the SQLite schema in `storage/db.py`: `outreach_project`, `stage_output`, `contact`, `email`, `send_log`, `usage_log`.
-- [ ] [Agent] Store every stage output as a new version; never overwrite, except that a new company deletes later unsent outputs (FR-EML-04, FR-NAV-03, data rules).
-- [ ] [Agent] Write helper functions in `tools/data.py`: create project, get project, list projects, save output, latest output, duplicate check by company name.
-- [ ] [Agent] Make `send_log` and `usage_log` insert-only.
-- [ ] [Agent] Write tests for create, version, duplicate check and list.
-- [ ] [Review] Run the tests; create a project from Telegram and see it in `/status`.
+- [x] [Agent] Create the SQLite schema in `storage/db.py`: `outreach_project`, `stage_output`, `contact`, `email`, `send_log`, `usage_log`.
+- [x] [Agent] Store every stage output as a new version; never overwrite, except that a new company deletes later unsent outputs (FR-EML-04, FR-NAV-03, data rules).
+- [x] [Agent] Write helper functions in `tools/data.py`: create project, get project, list projects, save output, latest output, duplicate check by company name.
+- [x] [Agent] Make `send_log` and `usage_log` insert-only.
+- [x] [Agent] Write tests for create, version, duplicate check and list.
+- [x] [Review] Run the tests; create a project from Telegram and see it in `/status`.
 
 **Done when:** the tests pass and `/start → New outreach project` saves a project you can see in `/status` (FR-MENU-02, FR-MENU-06).
 

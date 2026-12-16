@@ -9,7 +9,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 0 Accounts and prerequisites | Waiting for Keane | 2026-12-16 | Entra app, NTU approval check and NTU acceptable-use rules on hold (Gmail first) |
 | 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
-| 3 Storage | Waiting for review | 2026-12-16 | Built on branch stage-3; Keane runs the [Review] check |
+| 3 Storage | Done | 2026-12-16 | Review passed; merged into main (not pushed) |
 | 4 Registration and Outlook | Not started | | |
 | 5 Orchestrator and flow | Not started | | |
 | 6 Agents (Claude) | Not started | | |
@@ -63,8 +63,8 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | NFR-USE-02 | Covered | bot/errors.py | tests/bot/test_errors.py | Later stages must keep to it |
 | FR-MENU-01 | Covered | bot/keyboards.py, bot/handlers/start.py | tests/bot/test_start.py, tests/bot/test_keyboards.py | Existing is still a placeholder (Stage 5); the Menu button comes later |
 | TR-08 | Covered | storage/db.py, storage/migrations/001_init.sql, tools/data.py | tests/storage/test_db.py, tests/tools/ | Versioning enforced by a no-UPDATE trigger |
-| FR-MENU-02 | Covered (waiting for review) | tools/data.py, orchestrator/flow.py, bot/handlers/callbacks.py | tests/tools/test_projects.py, tests/bot/test_projects_flow.py | Stops after the name; "Find a company or have one?" is FR-MENU-03 (Stage 5) |
-| FR-MENU-06 | Covered (waiting for review) | bot/handlers/status.py, orchestrator/flow.py | tests/bot/test_projects_flow.py | |
+| FR-MENU-02 | Covered (reviewed) | tools/data.py, orchestrator/flow.py, bot/handlers/callbacks.py | tests/tools/test_projects.py, tests/bot/test_projects_flow.py | Stops after the name; "Find a company or have one?" is FR-MENU-03 (Stage 5) |
+| FR-MENU-06 | Covered (reviewed) | bot/handlers/status.py, orchestrator/flow.py | tests/bot/test_projects_flow.py | |
 | FR-EML-04 | Storage side covered | tools/data.py save_output | tests/tools/test_outputs.py | Refine button in Stage 5 |
 | FR-DUP-01 | Storage side covered | tools/data.py company_key, find_duplicates | tests/tools/test_duplicates.py | Warning in Telegram in Stage 5 |
 | FR-DUP-03 | Storage side covered | tools/data.py set_company, linked_projects; duplicate_link table | tests/tools/test_duplicates.py | Proceed anyway button in Stage 5 |
@@ -96,3 +96,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 2 — long polling, allowlist guard, 7 commands, keyboards, error handler, /start menu; 77 tests pass; code review and requirements check done, fixes applied — Keane runs the [You] test from two Telegram accounts.
 - 2026-12-16 — Stage 2 — Keane's two-account test passed (start menu for him, "Access not allowed" for the second account) — Stage 2 done; next is Stage 3.
 - 2026-12-16 — Stage 3 — schema and migrations, versioned outputs, project helpers, duplicate check, insert-only logs, New project → name → /status; 152 tests pass; code review and requirements check done, fixes applied — Keane runs the [Review] check.
+- 2026-12-16 — Stage 3 — Keane's review passed (project created from Telegram, shown in /status); checklist ticked; stage-3 merged into main — next is Stage 4 (needs the Google Cloud setup for Gmail first).
