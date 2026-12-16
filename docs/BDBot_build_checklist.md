@@ -132,7 +132,7 @@ bdbot/
 - [x] [Agent] Add a global error handler that tells you what went wrong and what to do next (NFR-USE-02).
 - [x] [Agent] Make `/start` show New outreach project and Existing outreach project (placeholders for now).
 - [x] [Agent] Write unit tests for the allowlist check.
-- [ ] [You] Test `/start` from your account and from a second Telegram account.
+- [x] [You] Test `/start` from your account and from a second Telegram account.
 
 **Done when:** your account gets the start menu, and a second Telegram account gets "access not allowed".
 

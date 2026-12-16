@@ -8,7 +8,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 |---|---|---|---|
 | 0 Accounts and prerequisites | Waiting for Keane | 2026-12-16 | Entra app, NTU approval check and NTU acceptable-use rules on hold (Gmail first) |
 | 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
-| 2 Bot layer | Waiting for review | 2026-12-16 | Keane tests /start from his account and a second account (branch stage-2) |
+| 2 Bot layer | Done | 2026-12-16 | Built on branch stage-2 (not merged or pushed yet) |
 | 3 Storage | Not started | | |
 | 4 Registration and Outlook | Not started | | |
 | 5 Orchestrator and flow | Not started | | |
@@ -48,7 +48,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | TR-13 | Covered (reviewed) | Dockerfile, docker-compose.yml, bot/main.py | tests/test_log_setup.py | arm64 checked in Stage 11 |
 | NFR-SEC-01 | Covered | config.py, log_setup.py, .gitignore, .dockerignore | tests/test_config.py, tests/test_log_setup.py | |
 | TR-04 | Covered | config.py (MODEL_MAIN, MODEL_FAST) | tests/test_config.py | |
-| FR-ACC-01 | Covered (reviewed) | config.py, bot/allowlist.py, bot/errors.py | tests/test_config.py, tests/bot/test_allowlist.py, tests/bot/test_errors.py | Phone test with a second account pending |
+| FR-ACC-01 | Covered (reviewed) | config.py, bot/allowlist.py, bot/errors.py | tests/test_config.py, tests/bot/test_allowlist.py, tests/bot/test_errors.py | Two-account phone test passed |
 | NFR-SEC-02 | Covered (reviewed) | bot/allowlist.py, bot/main.py (group -1) | tests/bot/test_allowlist.py | Private chats only |
 | TR-01 | Covered for long polling | bot/main.py | tests/bot/test_main.py | Webhooks come with the team rollout |
 | TR-14 | Covered for registration | bot/main.py (COMMANDS, post_init) | tests/bot/test_commands.py | /setup, /account (Stage 4), /status, /update_status, /back, /cancel are placeholders |
@@ -74,3 +74,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 1 — skeleton, config, logging, Docker; 22 tests pass; code review and requirements check done, fixes applied — Keane fills in .env and runs the [Review] check.
 - 2026-12-16 — Stage 1 — Keane ran docker compose up; log shows "config loaded", no secrets — Stage 1 done; next is Stage 2.
 - 2026-12-16 — Stage 2 — long polling, allowlist guard, 7 commands, keyboards, error handler, /start menu; 77 tests pass; code review and requirements check done, fixes applied — Keane runs the [You] test from two Telegram accounts.
+- 2026-12-16 — Stage 2 — Keane's two-account test passed (start menu for him, "Access not allowed" for the second account) — Stage 2 done; next is Stage 3.
