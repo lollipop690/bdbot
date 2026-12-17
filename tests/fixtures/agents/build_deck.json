@@ -1,0 +1,162 @@
+{
+  "slides": [
+    {
+      "type": "title",
+      "portfolio": "PARTNERSHIP",
+      "company": "KESTREL AI LABS",
+      "value_proposition": "Working with Kestrel AI Labs on Hackathons (sample)",
+      "number": 1,
+      "summary": "Sample slide 1: title.",
+      "notes": "Sample talking point 1."
+    },
+    {
+      "type": "about",
+      "points": [
+        {
+          "title": "WHO WE ARE",
+          "text": "[placeholder: club profile]"
+        },
+        {
+          "title": "WHAT WE DO",
+          "text": "[placeholder: club activities]"
+        },
+        {
+          "title": "OUR REACH",
+          "text": "[placeholder: member count]"
+        }
+      ],
+      "number": 2,
+      "summary": "Sample slide 2: about.",
+      "notes": "Sample talking point 2."
+    },
+    {
+      "type": "points",
+      "portfolio": "HACKATHONS",
+      "heading": "THE IDEA",
+      "points": [
+        "What Hackathons is (sample)",
+        "What Kestrel AI Labs gets (sample)",
+        "What we need from you (sample)"
+      ],
+      "number": 3,
+      "summary": "Sample slide 3: points.",
+      "notes": "Sample talking point 3."
+    },
+    {
+      "type": "points",
+      "portfolio": "PROJECTS",
+      "heading": "THE IDEA",
+      "points": [
+        "What Projects is (sample)",
+        "What Kestrel AI Labs gets (sample)",
+        "What we need from you (sample)"
+      ],
+      "number": 4,
+      "summary": "Sample slide 4: points.",
+      "notes": "Sample talking point 4."
+    },
+    {
+      "type": "process",
+      "title": "How it would work",
+      "steps": [
+        {
+          "title": "Meet",
+          "text": "Sample step."
+        },
+        {
+          "title": "Plan",
+          "text": "Sample step."
+        },
+        {
+          "title": "Run",
+          "text": "Sample step."
+        },
+        {
+          "title": "Review",
+          "text": "Sample step."
+        }
+      ],
+      "number": 5,
+      "summary": "Sample slide 5: process.",
+      "notes": "Sample talking point 5."
+    },
+    {
+      "type": "timeline",
+      "title": "TIMELINE",
+      "summary_line": "From first meeting to delivery",
+      "stages": [
+        {
+          "title": "Meeting",
+          "text": "[placeholder: date]"
+        },
+        {
+          "title": "Scope",
+          "text": "[placeholder: date]"
+        },
+        {
+          "title": "Prepare",
+          "text": "[placeholder: date]"
+        },
+        {
+          "title": "Deliver",
+          "text": "[placeholder: date]"
+        },
+        {
+          "title": "Wrap up",
+          "text": "[placeholder: date]"
+        }
+      ],
+      "number": 6,
+      "summary": "Sample slide 6: timeline.",
+      "notes": "Sample talking point 6."
+    },
+    {
+      "type": "thank_you",
+      "phone": "[placeholder: phone]",
+      "email": "[placeholder: email]",
+      "address": "[placeholder: address]",
+      "year": "2027",
+      "number": 7,
+      "summary": "Sample slide 7: thank_you.",
+      "notes": "Sample talking point 7."
+    }
+  ],
+  "agenda": [
+    {
+      "item": "Introductions",
+      "minutes": 5
+    },
+    {
+      "item": "About MLDA @ NTU",
+      "minutes": 5
+    },
+    {
+      "item": "Collaboration ideas",
+      "minutes": 15
+    },
+    {
+      "item": "Next steps",
+      "minutes": 5
+    }
+  ],
+  "talking_points": [
+    "Lead with Hackathons.",
+    "Ask what they want from student partnerships.",
+    "Agree on a follow-up date."
+  ],
+  "changed_slides": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "club_sources": [],
+  "placeholders": [
+    "[placeholder: club profile]",
+    "[placeholder: date]"
+  ],
+  "note": ""
+}

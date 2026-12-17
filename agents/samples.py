@@ -57,7 +57,9 @@ class SampleAgents:
 
     provider = "sample"
 
-    async def find_companies(self, project_id: int, criteria: str, exclude: list[str]) -> dict:
+    async def find_companies(
+        self, project_id: int, criteria: str, exclude: list[str], previous_projects=()
+    ) -> dict:
         """prospector.json. Leaves out `exclude`; never runs out (FR-FIND-05)."""
         skip = {_key(n) for n in exclude}
         found = []
@@ -82,7 +84,9 @@ class SampleAgents:
             )
         return {"companies": found, "note": "Sample results: no web search yet."}
 
-    async def research_company(self, project_id: int, company: str) -> dict:
+    async def research_company(
+        self, project_id: int, company: str, website=None, criteria=None
+    ) -> dict:
         """researcher.json (FR-RES-01, 02)."""
         url = f"https://example.com/{_slug(company)}"
         return {
@@ -113,7 +117,9 @@ class SampleAgents:
         ]
         return {"scores": scores, "note": "Sample ranking: no AI yet."}
 
-    async def ranking_question(self, project_id: int, question: str, ranking: dict) -> str:
+    async def ranking_question(
+        self, project_id: int, question: str, ranking: dict, profile=None
+    ) -> str:
         """FR-MAT-06: at most 3 sentences."""
         return (
             "Sample answer: the ranking is fixed sample data in this build stage. "
@@ -140,7 +146,10 @@ class SampleAgents:
             "note": "Sample brief: no AI yet.",
         }
 
-    async def find_contacts(self, project_id: int, company: str, focus: str | None) -> dict:
+    async def find_contacts(
+        self, project_id: int, company: str, focus: str | None, profile=None,
+        portfolios=(), already_found=(),
+    ) -> dict:
         """contacts.json (FR-CON-03, 04, 06). Only one person has a published address."""
         slug = _slug(company)
         roles = [focus] if focus else ["Head of Partnerships", "University Relations Lead", "CTO"]
@@ -172,6 +181,8 @@ class SampleAgents:
         brief: dict,
         portfolios: list[str],
         to_name: str | None,
+        cc=(),
+        ranking=None,
     ) -> dict:
         """email.json (FR-EML-01, 02): leads with the top portfolio; [placeholders]."""
         company = profile.get("company", "")
@@ -184,7 +195,7 @@ class SampleAgents:
             f"{lead}.{also}\n\n"
             "Last year our events reached [attendance] students.\n\n"
             "Would you be open to a short call in the coming weeks?\n\n"
-            "Best regards,\n[your name]\nMLDA @ NTU"
+            "Best regards,"
         )
         return {
             "subject": f"MLDA @ NTU x {company}: {lead} collaboration (sample)",
@@ -207,7 +218,7 @@ class SampleAgents:
         }
 
     async def write_reminder(
-        self, project_id: int, company: str, original: dict, number: int
+        self, project_id: int, company: str, original: dict, number: int, thread=None
     ) -> dict:
         """email.json (FR-FUP-01)."""
         return {
@@ -215,35 +226,38 @@ class SampleAgents:
             "greeting_name": None,
             "body": (
                 f"Hi there,\n\nI am following up on my email about working with {company} "
-                f"(reminder {number}, sample).\n\nBest regards,\n[your name]\nMLDA @ NTU"
+                f"(reminder {number}, sample).\n\nBest regards,"
             ),
             "club_sources": [],
             "placeholders": ["[your name]"],
             "note": "Sample reminder.",
         }
 
-    async def write_thank_you(self, project_id: int, company: str, reason: str) -> dict:
+    async def write_thank_you(
+        self, project_id: int, company: str, reason: str, thread=None
+    ) -> dict:
         """email.json (FR-FUP-04)."""
         return {
             "subject": f"Thank you from MLDA @ NTU ({company})",
             "greeting_name": None,
             "body": (
-                f"Hi there,\n\nThank you {reason[:300]} (sample).\n\n"
-                "Best regards,\n[your name]\nMLDA @ NTU"
+                f"Hi there,\n\nThank you {reason[:300]} (sample).\n\nBest regards,"
             ),
             "club_sources": [],
             "placeholders": ["[your name]"],
             "note": "Sample thank-you.",
         }
 
-    async def write_answer(self, project_id: int, company: str, question: str) -> dict:
+    async def write_answer(
+        self, project_id: int, company: str, question: str, thread=None
+    ) -> dict:
         """email.json (FR-FUP-05)."""
         return {
             "subject": f"Re: your question ({company})",
             "greeting_name": None,
             "body": (
                 f'Hi there,\n\nThanks for your question: "{question[:300]}"\n\n'
-                "Sample answer: [answer].\n\nBest regards,\n[your name]\nMLDA @ NTU"
+                "Sample answer: [answer].\n\nBest regards,"
             ),
             "club_sources": [],
             "placeholders": ["[answer]", "[your name]"],
@@ -251,39 +265,10 @@ class SampleAgents:
         }
 
     async def build_deck(
-        self, project_id: int, profile: dict, brief: dict, portfolios: list[str]
+        self, project_id: int, profile: dict, brief: dict, portfolios: list[str], email_sent=None
     ) -> dict:
-        """deck.json (FR-PIT-01): slides, agenda, talking points."""
-        company = profile.get("company", "")
-        slides = [
-            ("MLDA @ NTU x " + company, ["Partnership proposal (sample)"]),
-            ("About MLDA @ NTU", ["[member count] members", "[past events]"]),
-            (f"Why {company}", [profile.get("what_they_do", "[not sure]")]),
-            ("Proposed collaboration", [f"{p}: [details]" for p in portfolios] or ["[portfolio]"]),
-            ("Timeline", ["[dates]"]),
-            ("Next steps", ["Agree on scope", "Set a date"]),
-        ]
-        return {
-            "slides": [
-                {"number": i, "title": t, "bullets": b, "notes": f"Sample talking point {i}."}
-                for i, (t, b) in enumerate(slides, start=1)
-            ],
-            "agenda": [
-                {"item": "Introductions", "minutes": 5},
-                {"item": "About MLDA @ NTU", "minutes": 10},
-                {"item": "Collaboration ideas", "minutes": 15},
-                {"item": "Next steps", "minutes": 5},
-            ],
-            "talking_points": [
-                f"Lead with {portfolios[0] if portfolios else '[portfolio]'}.",
-                "Ask what they want from student partnerships.",
-                "Agree on a follow-up date.",
-            ],
-            "changed_slides": list(range(1, len(slides) + 1)),
-            "club_sources": [],
-            "placeholders": ["[member count]", "[past events]", "[dates]"],
-            "note": "Sample deck: no AI yet.",
-        }
+        """deck.json (FR-PIT-01): typed slides for the club template, agenda, talking points."""
+        return sample_deck(profile.get("company", ""), portfolios)
 
     async def edit_deck(self, project_id: int, deck: dict, request: str, slides: list[int]) -> dict:
         """deck.json (FR-PIT-02): only the named slides change."""
@@ -291,6 +276,57 @@ class SampleAgents:
         for s in deck["slides"]:
             s = dict(s)
             if s["number"] in slides:
-                s["bullets"] = [*s["bullets"], f"Sample change: {request[:200]}"]
+                s["notes"] = f"{s['notes']} Sample change: {request[:200]}"
+                s["summary"] = f"{s['summary']} (changed)"
             new_slides.append(s)
         return {**deck, "slides": new_slides, "changed_slides": slides}
+
+
+def sample_deck(company: str, portfolios: list[str]) -> dict:
+    """A deck in the shape of runtime/schemas/deck.json (typed slides)."""
+    top = portfolios[0] if portfolios else "[portfolio]"
+    short = (company or "[company]").upper()[:20]
+    slides: list[dict] = [
+        {"type": "title", "portfolio": (top if len(portfolios) < 2 else "PARTNERSHIP").upper()[:20],
+         "company": short, "value_proposition": f"Working with {company} on {top} (sample)"[:70]},
+        {"type": "about", "points": [
+            {"title": "WHO WE ARE", "text": "[placeholder: club profile]"},
+            {"title": "WHAT WE DO", "text": "[placeholder: club activities]"},
+            {"title": "OUR REACH", "text": "[placeholder: member count]"},
+        ]},
+    ]
+    for p in portfolios or ["[portfolio]"]:
+        slides.append({"type": "points", "portfolio": p.upper()[:20], "heading": "THE IDEA",
+                       "points": [f"What {p} is (sample)", f"What {company} gets (sample)",
+                                  "What we need from you (sample)"]})
+    slides += [
+        {"type": "process", "title": "How it would work", "steps": [
+            {"title": t, "text": "Sample step."} for t in ("Meet", "Plan", "Run", "Review")]},
+        {"type": "timeline", "title": "TIMELINE", "summary_line": "From first meeting to delivery",
+         "stages": [{"title": t, "text": "[placeholder: date]"}
+                    for t in ("Meeting", "Scope", "Prepare", "Deliver", "Wrap up")]},
+        {"type": "thank_you", "phone": "[placeholder: phone]", "email": "[placeholder: email]",
+         "address": "[placeholder: address]", "year": "2027"},
+    ]
+    for i, s in enumerate(slides, start=1):
+        s["number"] = i
+        s["summary"] = f"Sample slide {i}: {s['type']}."
+        s["notes"] = f"Sample talking point {i}."
+    return {
+        "slides": slides,
+        "agenda": [
+            {"item": "Introductions", "minutes": 5},
+            {"item": "About MLDA @ NTU", "minutes": 5},
+            {"item": "Collaboration ideas", "minutes": 15},
+            {"item": "Next steps", "minutes": 5},
+        ],
+        "talking_points": [
+            f"Lead with {top}.",
+            "Ask what they want from student partnerships.",
+            "Agree on a follow-up date.",
+        ],
+        "changed_slides": [s["number"] for s in slides],
+        "club_sources": [],
+        "placeholders": ["[placeholder: club profile]", "[placeholder: date]"],
+        "note": "Sample deck: no AI yet.",
+    }

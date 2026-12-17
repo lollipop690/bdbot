@@ -1,0 +1,32 @@
+{
+  "company": "Kestrel AI Labs",
+  "industry": "Industrial AI",
+  "what_they_do": "Builds computer vision models that find defects on factory lines.",
+  "products": [
+    "Kestrel Inspect"
+  ],
+  "tech": [
+    "PyTorch",
+    "Kubernetes"
+  ],
+  "key_projects": [
+    "Vision model for semiconductor wafers (2026)"
+  ],
+  "student_programmes": [
+    "Summer AI internship"
+  ],
+  "sources": [
+    {
+      "fact": "Products",
+      "url": "https://kestrel.example.com/products"
+    },
+    {
+      "fact": "Internship",
+      "url": "https://kestrel.example.com/careers"
+    }
+  ],
+  "check_these": [
+    "The internship may have ended in 2026."
+  ],
+  "note": ""
+}

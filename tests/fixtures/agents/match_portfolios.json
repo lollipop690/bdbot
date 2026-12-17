@@ -1,0 +1,25 @@
+{
+  "scores": [
+    {
+      "portfolio": "Hackathons",
+      "score": 82,
+      "reason": "Sponsored a vision hackathon in 2026."
+    },
+    {
+      "portfolio": "Projects",
+      "score": 64,
+      "reason": "Funds student computer vision work."
+    },
+    {
+      "portfolio": "Learning workshops",
+      "score": 45,
+      "reason": "Engineers give tech talks."
+    },
+    {
+      "portfolio": "Podcast",
+      "score": 20,
+      "reason": "No podcast appearances found."
+    }
+  ],
+  "note": ""
+}

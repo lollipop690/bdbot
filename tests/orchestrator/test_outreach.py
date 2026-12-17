@@ -259,3 +259,28 @@ async def test_refine_of_an_old_version_is_closed(bot):
     await bot.type("shorter")
     await bot.press_data(old.action, *old.args)
     assert bot.text == CLOSED
+
+
+def test_every_typed_slide_shows_its_text__FR_PIT_01():
+    from orchestrator.outreach import SLIDE_LABELS, slide_lines
+
+    samples = {
+        "title": {"portfolio": "HACKATHONS", "company": "ACME", "value_proposition": "VP"},
+        "about": {"points": [{"title": "T", "text": "about text"}]},
+        "points": {"portfolio": "P", "heading": "H", "points": ["pt"]},
+        "paragraphs": {"portfolio": "P", "heading": "H", "paragraphs": ["para"]},
+        "section": {"title": "SEC", "subtitle": "sub"},
+        "project_mentorship": {"project_name": "N", "partner": "X", "built": "b",
+                               "result": "r", "mentorship": "m"},
+        "project_funding": {"title": "F", "project_team": "N | T", "built": "b",
+                            "result": "r", "funding": "f"},
+        "process": {"title": "How", "steps": [{"title": "Meet", "text": "step"}]},
+        "timeline": {"title": "TL", "summary_line": "line", "stages": [{"title": "S", "text": "st"}]},
+        "thank_you": {"phone": "123", "email": "e@x.com", "address": "addr", "year": "2027"},
+    }
+    assert set(samples) == set(SLIDE_LABELS)
+    for kind, fields in samples.items():
+        text = "\n".join(slide_lines({"number": 1, "type": kind, "notes": "say this", **fields}))
+        assert text.startswith(f"Slide 1: {SLIDE_LABELS[kind]}")
+        assert "Notes: say this" in text
+        assert len(text.splitlines()) >= 3, kind

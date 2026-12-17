@@ -1,0 +1,47 @@
+{
+  "companies": [
+    {
+      "name": "Kestrel AI Labs",
+      "website": "https://kestrel.example.com",
+      "description": "Computer vision for factory inspection.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://kestrel.example.com/about"
+    },
+    {
+      "name": "Harbourline Cloud",
+      "website": "https://harbourline.example.com",
+      "description": "GPU cloud for AI training in Singapore.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://harbourline.example.com/about"
+    },
+    {
+      "name": "Orchid Speech",
+      "website": "https://orchid.example.com",
+      "description": "Speech recognition for regional languages.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://orchid.example.com/about"
+    },
+    {
+      "name": "Lumen Edge",
+      "website": "https://lumen.example.com",
+      "description": "Edge AI chips for smart cameras.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://lumen.example.com/about"
+    },
+    {
+      "name": "Tidewater Fintech",
+      "website": "https://tidewater.example.com",
+      "description": "Fraud detection for digital banks.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://tidewater.example.com/about"
+    },
+    {
+      "name": "Bluefin Data Pte. Ltd.",
+      "website": "https://bluefin.example.com",
+      "description": "Real-time analytics platform.",
+      "fit_reason": "Hires AI interns in Singapore and sponsors student events.",
+      "source_url": "https://bluefin.example.com/about"
+    }
+  ],
+  "note": ""
+}

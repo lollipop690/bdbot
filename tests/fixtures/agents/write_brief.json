@@ -1,0 +1,30 @@
+{
+  "company": "Kestrel AI Labs",
+  "industry": "Industrial AI",
+  "what_they_do": "Computer vision for factory inspection.",
+  "alignment": [
+    {
+      "portfolio": "Hackathons",
+      "how": "They sponsored a vision hackathon in 2026."
+    },
+    {
+      "portfolio": "Projects",
+      "how": "They fund student computer vision work."
+    }
+  ],
+  "key_projects": [
+    "Vision model for semiconductor wafers"
+  ],
+  "suggested_angle": "A defect-detection hackathon track using their data.",
+  "sources": [
+    {
+      "fact": "Hackathon",
+      "url": "https://kestrel.example.com/news"
+    }
+  ],
+  "club_sources": [],
+  "placeholders": [
+    "[placeholder: past hackathon turnout]"
+  ],
+  "note": ""
+}

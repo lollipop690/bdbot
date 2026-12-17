@@ -517,13 +517,64 @@ def named_slides(text: str, count: int) -> list[int]:
     return sorted(n for n in found if 1 <= n <= count)
 
 
+SLIDE_LABELS = {
+    "title": "Title",
+    "about": "About MLDA",
+    "points": "Portfolio, 3 points",
+    "paragraphs": "Portfolio, 2 paragraphs",
+    "section": "Section",
+    "project_mentorship": "Past project (mentorship)",
+    "project_funding": "Past project (funding)",
+    "process": "4-step process",
+    "timeline": "Timeline",
+    "thank_you": "Thank you",
+}
+
+
+def slide_lines(sl: dict) -> list[str]:
+    """One typed slide (runtime/schemas/deck.json) as short text lines."""
+    kind = sl.get("type", "")
+    head = f"Slide {sl.get('number')}: {SLIDE_LABELS.get(kind, kind)}"
+    body: list[str] = []
+    if kind == "title":
+        head += f". {sl.get('portfolio', '')} x {sl.get('company', '')}"
+        body.append(sl.get("value_proposition", ""))
+    elif kind in ("points", "paragraphs"):
+        head += f". {sl.get('portfolio', '')}: {sl.get('heading', '')}"
+        body.extend(sl.get(kind, []))
+    elif kind == "section":
+        head += f". {sl.get('title', '')}"
+        body.append(sl.get("subtitle", ""))
+    elif kind == "project_mentorship":
+        head += f". {sl.get('project_name', '')} ({sl.get('partner', '')})"
+        body += [f"Built: {sl.get('built', '')}", f"Result: {sl.get('result', '')}",
+                 f"Mentorship: {sl.get('mentorship', '')}"]
+    elif kind == "project_funding":
+        head += f". {sl.get('title', '')}: {sl.get('project_team', '')}"
+        body += [f"Built: {sl.get('built', '')}", f"Result: {sl.get('result', '')}",
+                 f"Funding: {sl.get('funding', '')}"]
+    elif kind in ("about", "process", "timeline"):
+        if kind != "about":
+            head += f". {sl.get('title', '')}"
+        if kind == "timeline" and sl.get("summary_line"):
+            body.append(sl["summary_line"])
+        key = {"about": "points", "process": "steps", "timeline": "stages"}[kind]
+        body.extend(f"{x.get('title', '')}: {x.get('text', '')}" for x in sl.get(key, []))
+    elif kind == "thank_you":
+        body += [f"Phone: {sl.get('phone', '')}", f"Email: {sl.get('email', '')}",
+                 f"Address: {sl.get('address', '')}"]
+    lines = [head] + [f"  - {b}" for b in body if b]
+    if sl.get("notes"):
+        lines.append(f"  Notes: {sl['notes']}")
+    return lines
+
+
 def deck_text(project: Project, out: StageOutput) -> str:
     """Slides, agenda and talking points (FR-PIT-01), also shown under Documents."""
     d = out.content
     lines = [f"Stage 6: Pitch deck (version {out.version}). {project.company}\n"]
     for sl in d.get("slides", []):
-        lines.append(f"Slide {sl['number']}: {sl['title']}")
-        lines.extend(f"  - {b}" for b in sl.get("bullets", []))
+        lines.extend(slide_lines(sl))
     lines.append("\nAgenda:")
     lines.extend(f"  - {a['item']} ({a['minutes']} min)" for a in d.get("agenda", []))
     lines.append("\nTalking points:")

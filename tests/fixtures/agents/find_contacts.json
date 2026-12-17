@@ -1,0 +1,24 @@
+{
+  "contacts": [
+    {
+      "name": "Jamie Tan",
+      "role": "University Relations Lead",
+      "reason": "Runs campus partnerships.",
+      "source_url": "https://kestrel.example.com/team",
+      "linkedin_url": "https://www.linkedin.com/in/jamie-tan-example",
+      "public_email": "campus@kestrel.example.com",
+      "email_source_url": "https://kestrel.example.com/contact"
+    },
+    {
+      "name": "Wei Ling Ong",
+      "role": "Head of Engineering",
+      "reason": "Leads the vision team.",
+      "source_url": "https://kestrel.example.com/team",
+      "linkedin_url": null,
+      "public_email": null,
+      "email_source_url": null
+    }
+  ],
+  "search_summary": "Searched university relations and engineering leads on the company site and news.",
+  "note": ""
+}
