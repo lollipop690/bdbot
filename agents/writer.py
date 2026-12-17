@@ -38,6 +38,27 @@ def _clean(email: dict) -> dict:
     return {**email, "body": end_at_closing(email["body"])}
 
 
+NEED_CLOSING = 'end the body with the closing line "Best regards," and nothing after it'
+
+
+def has_closing(body: str) -> bool:
+    return any(_CLOSING.match(line) for line in body.split("\n"))
+
+
+def closing_check(email: dict) -> list[str]:
+    """FR-GML-09: without a closing line the code cannot tell where the sign-off starts."""
+    return [] if has_closing(email.get("body", "")) else [NEED_CLOSING]
+
+
+# A word from each portfolio name that any mention of it uses ("our workshops").
+PORTFOLIO_WORDS = {
+    "Projects": "project",
+    "Podcast": "podcast",
+    "Hackathons": "hackathon",
+    "Learning workshops": "workshop",
+}
+
+
 # --- brief ---
 
 
@@ -73,9 +94,13 @@ async def write_brief(
 
 def outreach_check(top: str | None):
     def check(email: dict) -> list[str]:
-        if top and top.lower() not in email.get("body", "").lower():
-            return [f"the body must lead with the top portfolio, {top}, by name"]  # FR-EML-01
-        return []
+        problems = closing_check(email)
+        word = PORTFOLIO_WORDS.get(top or "", (top or "").lower())
+        if top and word not in email.get("body", "").lower():
+            problems.append(
+                f"the body must lead with the top portfolio, {top}, by name"
+            )  # FR-EML-01
+        return problems
 
     return check
 
@@ -116,7 +141,9 @@ async def write_outreach(
 async def revise_email(runner: AgentRunner, project_id: int, email: dict, comment: str) -> dict:
     payload = {"previous": email, "comment": comment}  # FR-EML-04
     return _clean(
-        await runner.run("revise_email", payload, project_id=project_id, stage=STAGE_EMAIL)
+        await runner.run(
+            "revise_email", payload, project_id=project_id, stage=STAGE_EMAIL, check=closing_check
+        )
     )
 
 
@@ -137,7 +164,13 @@ async def write_reminder(
         "reminder_number": number,
     }
     return _clean(
-        await runner.run("write_reminder", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+        await runner.run(
+            "write_reminder",
+            payload,
+            project_id=project_id,
+            stage=STAGE_FOLLOW_UP,
+            check=closing_check,
+        )
     )
 
 
@@ -150,7 +183,13 @@ async def write_thank_you(
 ) -> dict:
     payload = {"company": company, "thread": thread or [], "reason": reason}
     return _clean(
-        await runner.run("write_thank_you", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+        await runner.run(
+            "write_thank_you",
+            payload,
+            project_id=project_id,
+            stage=STAGE_FOLLOW_UP,
+            check=closing_check,
+        )
     )
 
 
@@ -163,7 +202,13 @@ async def write_answer(
 ) -> dict:
     payload = {"company": company, "thread": thread or [], "question": question}
     return _clean(
-        await runner.run("write_answer", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+        await runner.run(
+            "write_answer",
+            payload,
+            project_id=project_id,
+            stage=STAGE_FOLLOW_UP,
+            check=closing_check,
+        )
     )
 
 

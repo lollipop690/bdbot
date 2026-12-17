@@ -17,6 +17,7 @@ Agents never touch Telegram or the database.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import shutil
@@ -204,8 +205,9 @@ class AgentRunner:
             raise
         except TimeoutError:
             raise AgentError(task.skill, "the AI service took too long to answer") from None
-        except Exception as exc:  # network, CLI or API problems
-            log.warning("%s call failed: %s", task.name, type(exc).__name__, exc_info=True)
+        except Exception as exc:  # noqa: BLE001 (network, CLI or API problems: all are AgentError)
+            # The name only: a CLI error can carry its stderr, which must not reach the log.
+            log.warning("%s call failed: %s", task.name, type(exc).__name__)
             raise AgentError(task.skill, "could not reach the AI service") from None
 
     def _log_usage(
@@ -255,6 +257,16 @@ class ClaudeSdkBackend:
     """
 
     provider = "claude"
+    # Only Keane's setup is copied (a knowledge base added to runtime/ later stays out).
+    COPY = ("CLAUDE.md", "agents.json", ".claude", "schemas")
+    # The agent's CLI gets the API key but none of the bot's other secrets.
+    HIDDEN_ENV = (
+        "TELEGRAM_BOT_TOKEN",
+        "TOKEN_ENCRYPTION_KEY",
+        "GMAIL_APP_PASSWORD",
+        "MS_CLIENT_ID",
+        "MS_TENANT_ID",
+    )
 
     def __init__(self, cfg: Config, runtime_dir: Path = RUNTIME_DIR):
         self.cfg = cfg
@@ -274,20 +286,32 @@ class ClaudeSdkBackend:
             model=model,
             max_turns=self.cfg.agent_max_turns,
             output_format={"type": "json_schema", "schema": schema} if schema else None,
-            env={"ANTHROPIC_API_KEY": self.cfg.anthropic_api_key},
+            env={
+                **{name: "" for name in self.HIDDEN_ENV},
+                "ANTHROPIC_API_KEY": self.cfg.anthropic_api_key,
+            },
         )
 
     async def call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult:
         from claude_agent_sdk import ResultMessage, query
 
+        result = RawResult(output=None, error="no result message")
         with tempfile.TemporaryDirectory(prefix="bdbot-runtime-") as tmp:
             cwd = Path(tmp) / "runtime"
-            shutil.copytree(self.runtime_dir, cwd)
+            cwd.mkdir()
+            for name in self.COPY:
+                src = self.runtime_dir / name
+                if src.is_dir():
+                    shutil.copytree(src, cwd / name)
+                elif src.is_file():
+                    shutil.copy2(src, cwd / name)
             options = self.options(task, model, schema, cwd)
-            async for msg in query(prompt=prompt, options=options):
-                if isinstance(msg, ResultMessage):
-                    return result_from_message(msg, model, schema)
-        return RawResult(output=None, error="no result message")
+            # Read the stream to its end and close it, so the CLI process always stops.
+            async with contextlib.aclosing(query(prompt=prompt, options=options)) as stream:
+                async for msg in stream:
+                    if isinstance(msg, ResultMessage):
+                        result = result_from_message(msg, model, schema)
+        return result
 
 
 def result_from_message(msg: Any, model: str, schema: dict | None) -> RawResult:

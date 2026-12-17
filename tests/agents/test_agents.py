@@ -258,3 +258,20 @@ async def test_edit_deck_must_keep_the_slides__FR_PIT_02():
     await agents.edit_deck(1, {**deck, "_portfolios": ["x"]}, "Slide 2: shorter", [2])
     assert "_portfolios" not in payload(backend)["previous"]
     assert "keep the same slides" in backend.prompts[1]
+
+
+async def test_top_portfolio_matched_by_its_key_word():
+    scores = copy.deepcopy(fixture("match_portfolios"))
+    for s in scores["scores"]:
+        s["score"] = 90 if s["portfolio"] == "Learning workshops" else 10
+    email = {**fixture("write_outreach"), "body": "Hi,\n\nWe run workshops.\n\nBest regards,"}
+    agents, backend, _ = team(email)
+    await agents.write_outreach(1, {}, {}, ["Learning workshops"], None, [], scores)
+    assert len(backend.prompts) == 1  # "workshops" is enough
+
+
+async def test_email_without_closing_line_is_asked_again__FR_GML_09():
+    no_close = {**fixture("write_outreach"), "body": "Hi,\n\nHackathons idea.\n\nKeane\nMLDA"}
+    agents, backend, _ = team(no_close, fixture("write_outreach"))
+    await agents.revise_email(1, {"subject": "S", "body": "B"}, "shorter")
+    assert writer.NEED_CLOSING in backend.prompts[1]

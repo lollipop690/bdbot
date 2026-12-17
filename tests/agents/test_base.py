@@ -292,3 +292,42 @@ def test_result_from_message_reads_model_usage_and_errors():
 def test_runner_never_points_at_the_repo_root():
     assert base.RUNTIME_DIR.name == "runtime"
     assert base.RUNTIME_DIR != REPO_ROOT
+
+
+def test_agent_cli_gets_no_other_bot_secrets(tmp_path):
+    opts = ClaudeSdkBackend(make_cfg()).options(load_tasks()["find_companies"], "m", None, tmp_path)
+    for name in ("TELEGRAM_BOT_TOKEN", "GMAIL_APP_PASSWORD", "TOKEN_ENCRYPTION_KEY"):
+        assert opts.env[name] == ""
+
+
+async def test_only_the_setup_files_are_copied(monkeypatch, tmp_path):
+    import shutil
+
+    import claude_agent_sdk
+
+    runtime = tmp_path / "runtime"
+    shutil.copytree(RUNTIME_DIR, runtime)
+    (runtime / "club_materials").mkdir()
+    (runtime / "club_materials" / "big.pdf").write_bytes(b"x")
+    seen = {}
+
+    async def fake_query(*, prompt, options):
+        seen["names"] = sorted(p.name for p in Path(options.cwd).iterdir())
+        yield claude_agent_sdk.ResultMessage(
+            subtype="success",
+            duration_ms=1,
+            duration_api_ms=1,
+            is_error=False,
+            num_turns=1,
+            session_id="s",
+            total_cost_usd=0,
+            usage={},
+            result="ok",
+        )
+        seen["drained"] = True
+
+    monkeypatch.setattr(claude_agent_sdk, "query", fake_query)
+    task = load_tasks(runtime)["ranking_question"]
+    raw = await ClaudeSdkBackend(make_cfg(), runtime).call(task, "p", "m", None)
+    assert raw.output == "ok" and seen["drained"]  # the stream is read to its end
+    assert seen["names"] == [".claude", "CLAUDE.md", "agents.json", "schemas"]
