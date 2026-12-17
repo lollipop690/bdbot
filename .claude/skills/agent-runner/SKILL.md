@@ -1,6 +1,6 @@
 ---
 name: agent-runner
-description: Use when writing the Python code in agents/ that calls the bot's production Claude agents — the shared runner, loading production skills from runtime/, output checks, usage logging, the Anthropic SDK fallback, and fakes for tests.
+description: Use when writing the Python code in agents/ that calls the bot's production Claude agents — the shared runner, loading production skills from runtime/, output checks, usage logging, the provider switch and Anthropic SDK fallback, and fakes for tests.
 ---
 
 # Code that runs the production agents
@@ -14,59 +14,56 @@ This skill is about the code only. The production agents' setup lives in `runtim
 | Folder | repo root `.claude/`, `CLAUDE.md` | `runtime/CLAUDE.md`, `runtime/agents.json`, `runtime/schemas/`, `runtime/.claude/skills/` (Keane) |
 | Loaded by | Claude Code | the bot, through `agents/base.py` |
 
-The bot must never load the root `.claude/` or `CLAUDE.md`. Point the SDK at `runtime/` and load only that folder's project settings.
+The bot must never load the root `.claude/` or `CLAUDE.md`.
 
-## Shared runner: `agents/base.py`
+## What exists (built in Stage 6)
 
-Every agent module calls one function, so the SDK can be swapped (TR-16) and faked in tests. Check the current API at https://code.claude.com/docs/en/agent-sdk/python if something does not match.
+| File | Job |
+|---|---|
+| `agents/base.py` | `AgentRunner`, `Backend` protocol, `ClaudeSdkBackend`, `make_backend` (by `MODEL_PROVIDER`, NFR-MAINT-02), `AgentError`, `load_tasks`, `load_schema` |
+| `agents/<agent>.py` | `prospector`, `researcher`, `matcher`, `writer`, `contact_finder`, `deck_builder`: build the payload, call the runner, Python checks |
+| `agents/team.py` | `ClaudeAgents`: the methods the orchestrator calls; same signatures as `agents/samples.py` `SampleAgents` (a test checks this) |
+| `orchestrator/ai.py` | `make_agents(cfg, conn)`: builds `ClaudeAgents` and saves each usage record with `data.log_usage` |
+| `scripts/try_agent.py` | Keane's live run (paid; asks first) |
 
-```python
-from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage
+## AgentRunner.run(task_name, payload, *, project_id, stage, check=None)
 
-RUNTIME_DIR = Path(__file__).resolve().parent.parent / "runtime"
+- Task name, skill, tools, model key (`main` → `MODEL_MAIN`, `fast` → `MODEL_FAST`) and schema come from `runtime/agents.json`; never hard-code them.
+- Prompt: `Use the <skill> skill. Task: <task>.\nInput (JSON):\n<payload>`. No other prompt wording in Python; payload field names follow the skill's Input section.
+- The answer is checked against `runtime/schemas/*.json` (jsonschema) and then `check(output) -> list[str]` (problems). With problems it asks once more with the list appended, then raises `AgentError`. A service error (`is_error`) is not retried.
+- Every call (retries too) reports a usage record per model to `on_usage`: agent, provider, model, tokens, cost, duration, project_id, stage (NFR-COST-01, NFR-MAINT-01). Agents never touch the DB or Telegram.
+- `AgentError.message` is fixed text, safe for Telegram. Logs get the exception type only (CLI stderr may hold secrets).
+- Timeout: `TIMEOUT_SECONDS` (300).
 
-TASKS = json.loads((RUNTIME_DIR / "agents.json").read_text())["tasks"]
+## ClaudeSdkBackend
 
-async def run_agent(task_name: str, payload: dict, *, project_id: int | None = None) -> dict:
-    spec = TASKS[task_name]                       # skill, tools, model key, schema path
-    schema = load_schema(spec["schema"])          # None for plain text tasks
-    model = cfg.MODELS[spec["model"]]             # "main" -> MODEL_MAIN, "fast" -> MODEL_FAST
-    tools = spec["tools"]
-    name = spec["skill"]
-    task = f"Use the {name} skill. Task: {task_name}.\nInput (JSON):\n{json.dumps(payload, ensure_ascii=False)}"
-    options = ClaudeAgentOptions(
-        cwd=str(RUNTIME_DIR),
-        setting_sources=["project"],              # runtime/ only, never the repo root
-        model=model,
-        allowed_tools=[*tools, "Skill"],
-        disallowed_tools=["Bash", "Write", "Edit"],
-        permission_mode="dontAsk",
-        max_turns=cfg.AGENT_MAX_TURNS,
-        output_format={"type": "json_schema", "schema": schema} if schema else None,
-    )
-    async for msg in query(prompt=task, options=options):
-        if isinstance(msg, ResultMessage):
-            log_usage(project_id, name, model, msg)   # NFR-COST-01
-            if msg.is_error:
-                raise AgentError(name, msg.result)
-            return msg.structured_output if schema else {"text": msg.result}
-    raise AgentError(name, "no result")
-```
+- Each call runs in a fresh temp copy of `runtime/` with only `CLAUDE.md`, `agents.json`, `.claude/`, `schemas/` (so neither the repo root nor a later knowledge-base folder is loaded or copied).
+- Options: `cwd=<copy>`, `setting_sources=["project"]`, `skills=[skill]`, `tools=[*task.tools, "Skill"]`, `allowed_tools=task.tools`, `disallowed_tools=[Bash, Write, Edit, NotebookEdit]`, `permission_mode="dontAsk"`, `max_turns=AGENT_MAX_TURNS`, `output_format={"type": "json_schema", ...}` for schema tasks.
+- `env`: `ANTHROPIC_API_KEY` plus the bot's other secrets set to `""` (the CLI inherits the process environment).
+- Read the `query()` stream to its end inside `contextlib.aclosing`, so the CLI process always stops.
+- `result_from_message`: `model_usage` (camelCase keys, covers subagents) → `Usage` rows; `structured_output` for schema tasks, `result` for text.
+- Check the installed SDK (`.venv`, claude-agent-sdk 0.2.x) or https://code.claude.com/docs/en/agent-sdk/python if an option does not match.
 
-- Each agent module (`prospector.py`, `researcher.py`, `matcher.py`, `contact_finder.py`, `writer.py`, `deck_builder.py`) only builds the input `payload` from project data (field names as in the skill's Input section), calls `run_agent(task_name, payload)`, checks the result and returns it. No prompt wording in Python.
-- Task names, tools, model and schema come from `runtime/agents.json`; never hard-code them.
-- Validate results against `runtime/schemas/*.json` with `jsonschema` as well, in case the SDK returns text.
-- Log `ResultMessage.model_usage` (covers subagents), `total_cost_usd` and `duration_ms` to `usage_log`.
-- On `AgentError` or a failed check, the orchestrator keeps the project at its stage and shows Retry (NFR-INT-02).
+## Checks in Python (whatever the prompt says)
 
-## Checks in Python
+| Agent | Check or clean-up |
+|---|---|
+| Prospector | 5-10 companies, or fewer with a `note` (FR-FIND-01); shown names dropped by loose match (FR-FIND-04) |
+| Matcher | all four portfolios exactly once (FR-MAT-01); ranking answers trimmed to 3 sentences (FR-MAT-06) |
+| Writer | brief alignment covers the selected portfolios, sorted top first (FR-BRF-01); email names the top portfolio by key word (FR-EML-01); every email has a closing line and is cut after it (FR-GML-09: the sign-off is added by code on send) |
+| Contact Finder | no source URL → dropped; email only with `email_source_url` (FR-CON-06); LinkedIn only `linkedin.com/in/...` (FR-CON-05); `already_found` names dropped |
+| Deck Builder | numbered 1..n, title first, thank_you last, title/about/thank_you once, agenda minutes = meeting length (FR-PIT-01); edit keeps the same slide numbers (FR-PIT-02) |
 
-Check what the requirements fix, whatever the prompt says: 5-10 companies (FR-FIND-01), no company already shown (FR-FIND-04), 4 portfolio scores 0-100 and the 50% rule (FR-MAT), no email address on a contact without a source URL (FR-CON-05). One retry with the error text, then raise `AgentError`.
+On `AgentError` the orchestrator keeps the project at its stage and shows the error with Retry (`orchestrator/flow.py ai_failed`, NFR-INT-02). Code that calls agents outside `flow.py` (Stage 8 jobs) must catch `AgentError` too.
 
-## Fallback (TR-16)
+## Swapping the provider (NFR-MAINT-02, TR-16)
 
-If the Agent SDK does not run on the Pi (arm64), reimplement `run_agent` with the `anthropic` SDK (Messages API, server web search tool, same logging). It must read the same `runtime/` files. Nothing outside `agents/base.py` changes.
+Add a backend class with `provider` and `async call(task, prompt, model, schema) -> RawResult` to `BACKENDS` in `agents/base.py`, and its name to `MODEL_PROVIDERS` in `config.py`. If the Agent SDK does not run on the Pi (arm64), the fallback is an `anthropic` SDK backend (Messages API, server web search tool) reading the same `runtime/` files. Nothing outside `agents/` changes.
 
 ## Tests
 
-Patch `agents.base.run_agent` with a fake that returns `tests/fixtures/agents/<agent>.json`. Test that the root `.claude/` is never passed (`cwd` is `runtime/`, `setting_sources == ["project"]`), that every task in `agents.json` has an existing skill and a schema that parses, and that each fixture passes its schema. Real calls only through `scripts/try_agent.py <agent>`, which asks Keane first.
+- `tests/agents/test_base.py`: `FakeBackend(*answers)` returns answers in order and records prompts; `make_cfg()` builds a Config. Covers retry, errors, usage records, SDK options, the runtime copy.
+- `tests/agents/test_agents.py`: one fixture per task in `tests/fixtures/agents/<task>.json` (`ranking_question.txt` for plain text), each validated against its schema; one test per Python check.
+- Orchestrator tests use `SampleAgents` (`tests/orchestrator/conftest.py`); `test_ai_errors.py` makes methods raise `AgentError`.
+- When Keane changes a schema in `runtime/`, update the matching fixture, sample output and check.
+- Real calls only through `scripts/try_agent.py`, which asks Keane first.

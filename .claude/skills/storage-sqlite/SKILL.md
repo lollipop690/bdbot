@@ -43,7 +43,7 @@ email(id, project_id, kind CHECK (outreach, reminder, thank_you, answer), versio
   -- sent rows cannot be updated or deleted (triggers)
 
 send_log(id, email_id, project_id, sent_by REFERENCES user, to_json, cc_json, subject, sent_at)  -- insert-only
-usage_log(id, project_id, agent, provider, model, input_tokens, output_tokens, cost_usd, duration_ms, created_at)  -- insert-only
+usage_log(id, project_id, agent, provider, model, input_tokens, output_tokens, cost_usd, duration_ms, created_at, stage)  -- insert-only; stage added in 004 (NFR-MAINT-01)
 seen_message(message_id PRIMARY KEY, project_id, received_at)
 shown_company(project_id, company_key)        -- for Search again exclusions (FR-FIND-04)
 chat_state(chat_id PRIMARY KEY, project_id, awaiting, updated_at)

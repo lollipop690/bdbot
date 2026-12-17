@@ -18,7 +18,8 @@ description: Use when writing or running BDBot tests — pytest layout, fakes fo
 
 ## Fakes and mocks
 
-- Claude: patch `agents.base.run_agent` with `FakeRunner`, which returns JSON from `tests/fixtures/agents/<agent>.json` and records the calls (to check prompts and exclusions).
+- Claude, agent code: `FakeBackend(*answers)` from `tests/agents/test_base.py` stands in for the provider behind `AgentRunner`; it returns answers in order and records prompts. Fixtures per task are in `tests/fixtures/agents/<task>.json` and must pass their `runtime/schemas/` schema.
+- Claude, orchestrator and flow: the `agents` fixture is `SampleAgents` (counted calls) from `agents/samples.py`; make a method raise `agents.base.AgentError` to test the AI error path (NFR-INT-02).
 - Graph: `responses` library, fixtures in `tests/fixtures/graph/` (create message, send 202, conversation messages, 401, 429, consent error).
 - Telegram: build `Update`/`CallbackQuery` objects with `MagicMock`/`AsyncMock`; assert on `reply_text` / `edit_message_text` calls and keyboard labels.
 - Time: `freezegun` for the 7-day reminder and 15-minute checks.

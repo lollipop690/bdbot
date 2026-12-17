@@ -38,6 +38,8 @@ Encrypt with `cryptography.fernet.Fernet(cfg.TOKEN_ENCRYPTION_KEY)`; store at `d
 POST /me/messages            {subject, body:{contentType:"HTML", content}, toRecipients:[{emailAddress:{address}}], ccRecipients:[...]}
   → id, conversationId
 POST /me/messages/{id}/send  → 202
+
+Body and sign-off (FR-GML-09): build `content` with `tools.signoff.full_html(body, signoff)` from `OutgoingEmail.signoff`. Add each `signoff.images` item as an attachment `{"@odata.type": "#microsoft.graph.fileAttachment", "name": img.filename, "contentType": "image/<subtype>", "contentBytes": <base64>, "isInline": true, "contentId": img.cid}` so `cid:` links show. No sign-off (None): send the body as `contentType: "Text"`. Same for follow-up drafts.
 ```
 
 Save `graph_message_id` and `conversation_id` on the email row, then insert `send_log`. If send fails, keep the email as draft and show the error. Sending limits (`ErrorExceededMessageLimit`, `MailboxConcurrency`, 429) → plain message, email stays unsent (NFR-INT-03).
