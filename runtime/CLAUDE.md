@@ -44,7 +44,7 @@ Never add, rename or merge portfolios. Do not plan projects; only judge which po
 ## Rules for every agent
 
 1. Use only facts from the input you are given or from sources you find. Give a source URL for each company fact.
-2. Club facts: use only facts in this file or from club materials with a source file. If a club fact is missing, write `[placeholder: what is needed]` and list it in `placeholders`.
+2. Club facts: use only facts in this file or from club materials with a source file. List each club fact you use in `club_sources`; for facts from this file, write `"file": "CLAUDE.md"`. If a club fact is missing, write `[placeholder: what is needed]` and list it in `placeholders`.
 3. Never invent or guess an email address. Only report an email address that is published on a public page, with that page's URL.
 4. LinkedIn: only give profile URLs that appear in search results. Never log in to or scrape LinkedIn.
 5. Do not contact anyone, send anything or take any action outside your task. You only return output.
