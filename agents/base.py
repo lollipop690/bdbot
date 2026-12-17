@@ -83,9 +83,7 @@ class RawResult:
 class Backend(Protocol):
     provider: str
 
-    async def call(
-        self, task: Task, prompt: str, model: str, schema: dict | None
-    ) -> RawResult: ...
+    async def call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult: ...
 
 
 UsageSink = Callable[[dict], None]

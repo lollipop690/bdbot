@@ -17,6 +17,7 @@ from orchestrator.screens import Screen, btn, screen
 from orchestrator.stages import Stage
 from storage.models import Email, Project
 from tools import data
+from tools import signoff as signoff_tool
 from tools.mail import (
     MailError,
     MailMaybeSent,
@@ -53,6 +54,10 @@ SENT_NOT_SAVED = (
 )
 # Stage 8 builds the 15-minute reply check; until then nothing reads replies.
 TRACKING_NOTE = "Replies are not checked yet: the reply check comes in a later build stage."
+NO_SIGNOFF = (
+    "Your sign-off file was not found, so the email went as plain text without it. "
+    "Put email_signoff.html and its images in templates/email signoffs/ for the next email."
+)
 FAILED = "Not sent: something went wrong with Gmail. Your draft is kept. Try again later."
 NO_RECIPIENTS = "Add a To address first: press Edit To / CC."
 MAX_REMINDERS_TEXT = (
@@ -289,6 +294,7 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         body=email.body,
         in_reply_to=in_reply_to,
         references=references,
+        signoff=signoff_tool.load_signoff(),  # FR-GML-09: added by code, never by the AI
     )
     try:
         await ctx.say(SENDING)
@@ -324,6 +330,8 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     ]
     if sent.refused:
         lines.append(f"Gmail would not deliver to: {', '.join(sent.refused)}.")
+    if message.signoff is None:
+        lines.append(NO_SIGNOFF)
     lines.append(TRACKING_NOTE)
     if outreach:
         lines.append("\nDraft slides now?")

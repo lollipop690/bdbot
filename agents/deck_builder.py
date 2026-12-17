@@ -47,7 +47,10 @@ async def build_deck(
         "meeting_length_minutes": minutes,
     }
     deck = await runner.run(
-        "build_deck", payload, project_id=project_id, stage=STAGE,
+        "build_deck",
+        payload,
+        project_id=project_id,
+        stage=STAGE,
         check=lambda d: deck_problems(d, minutes),
     )
     deck["changed_slides"] = [s["number"] for s in deck["slides"]]

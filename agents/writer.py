@@ -57,7 +57,10 @@ async def write_brief(
     selected = selected_with_scores(ranking, portfolios)
     payload = {"profile": profile, "selected_portfolios": selected}
     brief = await runner.run(
-        "write_brief", payload, project_id=project_id, stage=STAGE_BRIEF,
+        "write_brief",
+        payload,
+        project_id=project_id,
+        stage=STAGE_BRIEF,
         check=brief_check(portfolios),
     )
     order = [s["portfolio"] for s in selected]  # top-ranked first, whatever the agent did
@@ -87,9 +90,11 @@ async def write_outreach(
     cc: Iterable[str] = (),
     ranking: dict | None = None,
 ) -> dict:
-    selected = selected_with_scores(ranking or {}, portfolios) if ranking else [
-        {"portfolio": p} for p in portfolios
-    ]
+    selected = (
+        selected_with_scores(ranking or {}, portfolios)
+        if ranking
+        else [{"portfolio": p} for p in portfolios]
+    )
     top = selected[0]["portfolio"] if selected else None
     payload = {
         "profile": profile,
@@ -99,7 +104,10 @@ async def write_outreach(
         "cc": list(cc),
     }
     email = await runner.run(
-        "write_outreach", payload, project_id=project_id, stage=STAGE_EMAIL,
+        "write_outreach",
+        payload,
+        project_id=project_id,
+        stage=STAGE_EMAIL,
         check=outreach_check(top),
     )
     return _clean(email)
@@ -107,15 +115,20 @@ async def write_outreach(
 
 async def revise_email(runner: AgentRunner, project_id: int, email: dict, comment: str) -> dict:
     payload = {"previous": email, "comment": comment}  # FR-EML-04
-    return _clean(await runner.run("revise_email", payload, project_id=project_id,
-                                   stage=STAGE_EMAIL))
+    return _clean(
+        await runner.run("revise_email", payload, project_id=project_id, stage=STAGE_EMAIL)
+    )
 
 
 # --- follow-ups ---
 
 
 async def write_reminder(
-    runner: AgentRunner, project_id: int, company: str, original: dict, number: int,
+    runner: AgentRunner,
+    project_id: int,
+    company: str,
+    original: dict,
+    number: int,
     thread: list[dict] | None = None,
 ) -> dict:
     payload = {
@@ -123,26 +136,35 @@ async def write_reminder(
         "thread": thread or [original],
         "reminder_number": number,
     }
-    return _clean(await runner.run("write_reminder", payload, project_id=project_id,
-                                   stage=STAGE_FOLLOW_UP))
+    return _clean(
+        await runner.run("write_reminder", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+    )
 
 
 async def write_thank_you(
-    runner: AgentRunner, project_id: int, company: str, reason: str,
+    runner: AgentRunner,
+    project_id: int,
+    company: str,
+    reason: str,
     thread: list[dict] | None = None,
 ) -> dict:
     payload = {"company": company, "thread": thread or [], "reason": reason}
-    return _clean(await runner.run("write_thank_you", payload, project_id=project_id,
-                                   stage=STAGE_FOLLOW_UP))
+    return _clean(
+        await runner.run("write_thank_you", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+    )
 
 
 async def write_answer(
-    runner: AgentRunner, project_id: int, company: str, question: str,
+    runner: AgentRunner,
+    project_id: int,
+    company: str,
+    question: str,
     thread: list[dict] | None = None,
 ) -> dict:
     payload = {"company": company, "thread": thread or [], "question": question}
-    return _clean(await runner.run("write_answer", payload, project_id=project_id,
-                                   stage=STAGE_FOLLOW_UP))
+    return _clean(
+        await runner.run("write_answer", payload, project_id=project_id, stage=STAGE_FOLLOW_UP)
+    )
 
 
 def _public(output: dict) -> dict:

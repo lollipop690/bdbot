@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Protocol
 
 from config import Config
+from tools.signoff import Signoff
 
 # FR-GML-07: on these domains a domain match would catch strangers, so only exact
 # To/CC addresses count.
@@ -79,6 +80,8 @@ class OutgoingEmail:
     # earlier message IDs. Mail programs use these to keep the reply in the thread.
     in_reply_to: str | None = None
     references: list[str] = field(default_factory=list)
+    # FR-GML-09: sent as HTML + plain text with this sign-off; None = plain text only.
+    signoff: Signoff | None = None
 
 
 @dataclass(frozen=True)

@@ -282,3 +282,18 @@ def test_status_never_overwritten_by_sends__FR_STS_03(conn):
         e = data.create_email(conn, p.id, kind, "S", "B")
         data.record_sent(conn, e.id, 111, "Keane", ["a@acme.com"], [], f"<{kind}@x>", "T1")
         assert data.get_project(conn, p.id).status == "meeting_set"
+
+
+async def test_sent_email_carries_the_signoff__FR_GML_09(bot, mail):
+    await bot.to_sent()
+    assert mail.sent[0].signoff is not None
+    assert "sign-off file was not found" not in bot.text
+
+
+async def test_missing_signoff_is_sent_plain_and_owner_told__FR_GML_09(bot, mail, monkeypatch):
+    from orchestrator import sending
+
+    monkeypatch.setattr(sending.signoff_tool, "load_signoff", lambda: None)
+    await bot.to_sent()
+    assert mail.sent[0].signoff is None
+    assert sending.NO_SIGNOFF in bot.text

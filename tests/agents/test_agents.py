@@ -35,15 +35,21 @@ def team(*answers):
 
 
 def payload(backend: FakeBackend, n: int = 0) -> dict:
-    return json.loads(backend.prompts[n].split("Input (JSON):\n", 1)[1].split("\n\nYour previous")[0])
+    return json.loads(
+        backend.prompts[n].split("Input (JSON):\n", 1)[1].split("\n\nYour previous")[0]
+    )
 
 
 @pytest.mark.parametrize("task", sorted(load_tasks()))
 def test_fixture_for_each_task_fits_its_schema(task):
     spec = load_tasks()[task]
-    name = {"revise_email": "write_outreach", "write_reminder": "write_outreach",
-            "write_thank_you": "write_outreach", "write_answer": "write_outreach",
-            "edit_deck": "build_deck"}.get(task, task)
+    name = {
+        "revise_email": "write_outreach",
+        "write_reminder": "write_outreach",
+        "write_thank_you": "write_outreach",
+        "write_answer": "write_outreach",
+        "edit_deck": "build_deck",
+    }.get(task, task)
     schema = load_schema(spec.schema_path)
     if schema is None:
         assert isinstance(fixture(name), str)
@@ -54,9 +60,9 @@ def test_fixture_for_each_task_fits_its_schema(task):
 def test_claude_agents_offer_every_sample_method_with_the_same_arguments():
     for name, fn in inspect.getmembers(SampleAgents, inspect.iscoroutinefunction):
         real = getattr(ClaudeAgents, name)
-        assert list(inspect.signature(real).parameters) == list(
-            inspect.signature(fn).parameters
-        ), name
+        assert list(inspect.signature(real).parameters) == list(inspect.signature(fn).parameters), (
+            name
+        )
 
 
 # --- Prospector ---
@@ -64,12 +70,16 @@ def test_claude_agents_offer_every_sample_method_with_the_same_arguments():
 
 async def test_prospector_leaves_out_shown_companies__FR_FIND_04():
     agents, backend, usage = team(fixture("find_companies"))
-    out = await agents.find_companies(1, "AI in Singapore", ["bluefin data", "Lumen Edge"], ["Grab"])
+    out = await agents.find_companies(
+        1, "AI in Singapore", ["bluefin data", "Lumen Edge"], ["Grab"]
+    )
     names = [c["name"] for c in out["companies"]]
     assert "Lumen Edge" not in names and "Bluefin Data Pte. Ltd." not in names
-    assert payload(backend) == {"criteria": "AI in Singapore",
-                                "exclude": ["bluefin data", "Lumen Edge"],
-                                "previous_projects": ["Grab"]}
+    assert payload(backend) == {
+        "criteria": "AI in Singapore",
+        "exclude": ["bluefin data", "Lumen Edge"],
+        "previous_projects": ["Grab"],
+    }
     assert usage[0]["stage"] == "find" and usage[0]["agent"] == "prospector"
 
 
@@ -126,7 +136,9 @@ async def test_brief_alignment_top_ranked_first__FR_BRF_01():
     out = await agents.write_brief(1, {}, fixture("match_portfolios"), ["Projects", "Hackathons"])
     assert [a["portfolio"] for a in out["alignment"]] == ["Hackathons", "Projects"]
     assert [p["portfolio"] for p in payload(backend)["selected_portfolios"]] == [
-        "Hackathons", "Projects"]
+        "Hackathons",
+        "Projects",
+    ]
 
 
 async def test_brief_must_cover_every_selected_portfolio():
@@ -141,8 +153,13 @@ async def test_outreach_leads_with_top_portfolio_and_greets_by_name__FR_EML_01_0
     no_top = {**fixture("write_outreach"), "body": "Hi Jamie,\n\nLet us talk.\n\nBest regards,"}
     agents, backend, _ = team(no_top, fixture("write_outreach"))
     out = await agents.write_outreach(
-        1, {}, {"x": 1, "_portfolios": ["a"]}, ["Projects", "Hackathons"], "Jamie Tan",
-        ["cc@example.com"], fixture("match_portfolios"),
+        1,
+        {},
+        {"x": 1, "_portfolios": ["a"]},
+        ["Projects", "Hackathons"],
+        "Jamie Tan",
+        ["cc@example.com"],
+        fixture("match_portfolios"),
     )
     first = payload(backend)
     assert first["to"] == {"name": "Jamie Tan"} and first["cc"] == ["cc@example.com"]
@@ -182,11 +199,17 @@ async def test_follow_ups_get_the_thread_and_end_at_closing():
 
 
 def test_contact_without_published_email_source_has_no_email__FR_CON_06():
-    c = contact_finder.clean_contact({
-        "name": "A", "role": "r", "reason": "x", "source_url": "https://e.com/team",
-        "linkedin_url": "https://www.linkedin.com/company/acme",
-        "public_email": "a.b@e.com", "email_source_url": None,
-    })
+    c = contact_finder.clean_contact(
+        {
+            "name": "A",
+            "role": "r",
+            "reason": "x",
+            "source_url": "https://e.com/team",
+            "linkedin_url": "https://www.linkedin.com/company/acme",
+            "public_email": "a.b@e.com",
+            "email_source_url": None,
+        }
+    )
     assert c["public_email"] is None and c["linkedin_url"] is None  # FR-CON-05 link rule
 
 
@@ -196,8 +219,9 @@ def test_contact_without_source_is_dropped__NFR_PRIV_01():
 
 async def test_contacts_redirect_and_skip_already_found__FR_CON_03_04():
     agents, backend, _ = team(fixture("find_contacts"))
-    out = await agents.find_contacts(1, "Kestrel", "head of partnerships", {"a": 1},
-                                     ["Hackathons"], ["jamie tan"])
+    out = await agents.find_contacts(
+        1, "Kestrel", "head of partnerships", {"a": 1}, ["Hackathons"], ["jamie tan"]
+    )
     assert payload(backend)["direction"] == "head of partnerships"
     assert [c["name"] for c in out["contacts"]] == ["Wei Ling Ong"]
     assert all(c["source_url"] for c in out["contacts"])

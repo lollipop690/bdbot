@@ -21,7 +21,10 @@ class ClaudeAgents:
         return self.runner.provider
 
     async def find_companies(
-        self, project_id: int, criteria: str, exclude: list[str],
+        self,
+        project_id: int,
+        criteria: str,
+        exclude: list[str],
         previous_projects: Iterable[str] = (),
     ) -> dict:
         return await prospector.find_companies(
@@ -29,7 +32,10 @@ class ClaudeAgents:
         )
 
     async def research_company(
-        self, project_id: int, company: str, website: str | None = None,
+        self,
+        project_id: int,
+        company: str,
+        website: str | None = None,
         criteria: str | None = None,
     ) -> dict:
         return await researcher.research_company(
@@ -50,16 +56,27 @@ class ClaudeAgents:
         return await writer.write_brief(self.runner, project_id, profile, ranking, portfolios)
 
     async def find_contacts(
-        self, project_id: int, company: str, focus: str | None, profile: dict | None = None,
-        portfolios: Iterable[str] = (), already_found: Iterable[str] = (),
+        self,
+        project_id: int,
+        company: str,
+        focus: str | None,
+        profile: dict | None = None,
+        portfolios: Iterable[str] = (),
+        already_found: Iterable[str] = (),
     ) -> dict:
         return await contact_finder.find_contacts(
             self.runner, project_id, company, focus, profile, portfolios, already_found
         )
 
     async def write_outreach(
-        self, project_id: int, profile: dict, brief: dict, portfolios: list[str],
-        to_name: str | None, cc: Iterable[str] = (), ranking: dict | None = None,
+        self,
+        project_id: int,
+        profile: dict,
+        brief: dict,
+        portfolios: list[str],
+        to_name: str | None,
+        cc: Iterable[str] = (),
+        ranking: dict | None = None,
     ) -> dict:
         return await writer.write_outreach(
             self.runner, project_id, profile, brief, portfolios, to_name, cc, ranking
@@ -69,7 +86,11 @@ class ClaudeAgents:
         return await writer.revise_email(self.runner, project_id, email, comment)
 
     async def write_reminder(
-        self, project_id: int, company: str, original: dict, number: int,
+        self,
+        project_id: int,
+        company: str,
+        original: dict,
+        number: int,
         thread: list[dict] | None = None,
     ) -> dict:
         return await writer.write_reminder(
@@ -87,14 +108,16 @@ class ClaudeAgents:
         return await writer.write_answer(self.runner, project_id, company, question, thread)
 
     async def build_deck(
-        self, project_id: int, profile: dict, brief: dict, portfolios: list[str],
+        self,
+        project_id: int,
+        profile: dict,
+        brief: dict,
+        portfolios: list[str],
         email_sent: dict | None = None,
     ) -> dict:
         return await deck_builder.build_deck(
             self.runner, project_id, profile, brief, portfolios, email_sent
         )
 
-    async def edit_deck(
-        self, project_id: int, deck: dict, request: str, slides: list[int]
-    ) -> dict:
+    async def edit_deck(self, project_id: int, deck: dict, request: str, slides: list[int]) -> dict:
         return await deck_builder.edit_deck(self.runner, project_id, deck, request, slides)

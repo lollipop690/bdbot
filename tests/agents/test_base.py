@@ -30,7 +30,9 @@ REPO_ROOT = RUNTIME_DIR.parent
 GOOD_SCORES = {
     "scores": [
         {"portfolio": p, "score": s, "reason": "r"}
-        for p, s in zip(("Projects", "Podcast", "Hackathons", "Learning workshops"), (80, 60, 40, 20))
+        for p, s in zip(
+            ("Projects", "Podcast", "Hackathons", "Learning workshops"), (80, 60, 40, 20)
+        )
     ],
     "note": "",
 }
@@ -64,7 +66,8 @@ class FakeBackend:
         if isinstance(answer, RawResult):
             return answer
         return RawResult(
-            output=answer, usage=[Usage(model=model, input_tokens=10, output_tokens=5)],
+            output=answer,
+            usage=[Usage(model=model, input_tokens=10, output_tokens=5)],
             duration_ms=1200,
         )
 
@@ -159,7 +162,9 @@ async def test_json_text_answer_is_parsed():
 
 
 async def test_service_error_is_not_retried():
-    failed = RawResult(output=None, usage=[Usage(model="m", input_tokens=3)], error="error_max_turns")
+    failed = RawResult(
+        output=None, usage=[Usage(model="m", input_tokens=3)], error="error_max_turns"
+    )
     r, usage = runner(failed, GOOD_SCORES)
     with pytest.raises(AgentError, match="returned an error"):
         await r.run("match_portfolios", {}, project_id=1, stage="match")
@@ -231,9 +236,15 @@ async def test_sdk_call_runs_in_a_copy_of_runtime_outside_the_repo(monkeypatch):
         seen["has_skills"] = (cwd / ".claude" / "skills" / "prospector" / "SKILL.md").is_file()
         yield SimpleNamespace(not_a_result=True)
         yield claude_agent_sdk.ResultMessage(
-            subtype="success", duration_ms=50, duration_api_ms=40, is_error=False,
-            num_turns=1, session_id="s", total_cost_usd=0.01,
-            usage={"input_tokens": 1, "output_tokens": 2}, result=None,
+            subtype="success",
+            duration_ms=50,
+            duration_api_ms=40,
+            is_error=False,
+            num_turns=1,
+            session_id="s",
+            total_cost_usd=0.01,
+            usage={"input_tokens": 1, "output_tokens": 2},
+            result=None,
             structured_output={"companies": [], "note": "none"},
         )
 
@@ -250,17 +261,29 @@ async def test_sdk_call_runs_in_a_copy_of_runtime_outside_the_repo(monkeypatch):
 def test_result_from_message_reads_model_usage_and_errors():
     msg = SimpleNamespace(
         model_usage={
-            "claude-sonnet-5-5": {"inputTokens": 100, "outputTokens": 40, "cacheReadInputTokens": 5,
-                                  "cacheCreationInputTokens": 0, "costUSD": 0.02},
+            "claude-sonnet-5-5": {
+                "inputTokens": 100,
+                "outputTokens": 40,
+                "cacheReadInputTokens": 5,
+                "cacheCreationInputTokens": 0,
+                "costUSD": 0.02,
+            },
             "claude-haiku-5-5": {"inputTokens": 10, "outputTokens": 4, "costUSD": 0.001},
         },
-        usage=None, total_cost_usd=0.021, is_error=False, subtype="success",
-        duration_ms=900, structured_output={"a": 1}, result="ignored",
+        usage=None,
+        total_cost_usd=0.021,
+        is_error=False,
+        subtype="success",
+        duration_ms=900,
+        structured_output={"a": 1},
+        result="ignored",
     )
     raw = result_from_message(msg, "m", {"type": "object"})
     assert raw.output == {"a": 1} and raw.duration_ms == 900
     assert [(u.model, u.input_tokens, u.output_tokens) for u in raw.usage] == [
-        ("claude-sonnet-5-5", 105, 40), ("claude-haiku-5-5", 10, 4)]
+        ("claude-sonnet-5-5", 105, 40),
+        ("claude-haiku-5-5", 10, 4),
+    ]
 
     failed = SimpleNamespace(**{**msg.__dict__, "is_error": True, "subtype": "error_max_turns"})
     assert result_from_message(failed, "m", None).error == "error_max_turns"

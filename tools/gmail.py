@@ -41,6 +41,7 @@ from tools.mail import (
     is_from_company,
     watch_rules,
 )
+from tools.signoff import full_html, full_text
 
 log = logging.getLogger(__name__)
 
@@ -278,7 +279,14 @@ class GmailBackend:
             msg["In-Reply-To"] = out.in_reply_to
             refs = [r for r in out.references if r != out.in_reply_to] + [out.in_reply_to]
             msg["References"] = " ".join(refs)
-        msg.set_content(out.body)
+        msg.set_content(full_text(out.body, out.signoff))
+        if out.signoff is not None:  # FR-GML-09: HTML copy with the sign-off images inline
+            msg.add_alternative(full_html(out.body, out.signoff), subtype="html")
+            html_part = msg.get_payload()[1]
+            for img in out.signoff.images:
+                html_part.add_related(
+                    img.data, "image", img.subtype, cid=f"<{img.cid}>", filename=img.filename
+                )
         return msg
 
     def _find_thread(self, message_id: str) -> str | None:

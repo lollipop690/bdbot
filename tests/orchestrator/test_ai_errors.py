@@ -14,9 +14,17 @@ from tools import data
 def failing(agents):
     """Make the named agent methods fail until removed from the set."""
     names: set[str] = set()
-    for name in ("research_company", "match_portfolios", "write_brief", "write_outreach",
-                 "build_deck", "find_companies", "revise_email", "ranking_question",
-                 "find_contacts"):
+    for name in (
+        "research_company",
+        "match_portfolios",
+        "write_brief",
+        "write_outreach",
+        "build_deck",
+        "find_companies",
+        "revise_email",
+        "ranking_question",
+        "find_contacts",
+    ):
         real = getattr(agents, name)
 
         def wrap(real=real, name=name):
@@ -24,6 +32,7 @@ def failing(agents):
                 if name in names:
                     raise AgentError("tester", "service down")
                 return await real(*args, **kwargs)
+
             return call
 
         object.__setattr__(agents, name, wrap())
@@ -57,8 +66,14 @@ async def test_failure_at_each_stage_keeps_it__NFR_INT_02(bot, failing, agent, s
         await bot.press(label)
     assert bot.project().stage == stage
     assert "Nothing was changed" in bot.text and "Retry" in bot.labels()
-    assert data.latest_output(bot.conn, bot.project().id, {"match_portfolios": "ranking",
-                                                           "write_brief": "brief"}[agent]) is None
+    assert (
+        data.latest_output(
+            bot.conn,
+            bot.project().id,
+            {"match_portfolios": "ranking", "write_brief": "brief"}[agent],
+        )
+        is None
+    )
 
 
 async def test_deck_failure_saves_nothing_and_retry_works__NFR_INT_02(bot, failing):

@@ -20,7 +20,11 @@ async def test_agent_calls_are_saved_in_usage_log(conn, cfg, monkeypatch):
     await agents.match_portfolios(project.id, {"company": "Acme"})
     row = conn.execute("SELECT * FROM usage_log").fetchone()
     assert (row["project_id"], row["agent"], row["stage"], row["provider"]) == (
-        project.id, "matcher", "match", "fake")
+        project.id,
+        "matcher",
+        "match",
+        "fake",
+    )
     assert row["input_tokens"] == 10 and row["duration_ms"] == 1200
     assert json.dumps(dict(row))  # plain values only
 

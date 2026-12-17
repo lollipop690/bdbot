@@ -23,11 +23,14 @@ def check(result: dict) -> list[str]:
 def selected_with_scores(ranking: dict, portfolios: list[str]) -> list[dict]:
     """The selected portfolios with score and reason, top-ranked first."""
     by_name = {s["portfolio"]: s for s in ranking.get("scores", [])}
-    chosen = [
-        by_name.get(p, {"portfolio": p, "score": 0, "reason": ""}) for p in portfolios
-    ]
-    return sorted(chosen, key=lambda s: (-s["score"], PORTFOLIOS.index(s["portfolio"])
-                                         if s["portfolio"] in PORTFOLIOS else 9))
+    chosen = [by_name.get(p, {"portfolio": p, "score": 0, "reason": ""}) for p in portfolios]
+    return sorted(
+        chosen,
+        key=lambda s: (
+            -s["score"],
+            PORTFOLIOS.index(s["portfolio"]) if s["portfolio"] in PORTFOLIOS else 9,
+        ),
+    )
 
 
 def first_sentences(text: str, limit: int = MAX_SENTENCES) -> str:
