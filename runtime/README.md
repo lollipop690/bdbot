@@ -13,13 +13,11 @@ Agents: `prospector`, `researcher`, `matcher`, `contact-finder`, `writer`, `deck
 
 ## How the bot uses it
 
-- `agents/base.py` runs every task with `cwd=runtime/` and `setting_sources=["project"]`, so only this folder's `CLAUDE.md` and skills are loaded.
+- `agents/base.py` runs every task in a fresh temporary copy of this folder's `CLAUDE.md`, `agents.json`, `.claude/` and `schemas/`, with `setting_sources=["project"]`, so only this setup is loaded, never the repo root's. Anything else you put here is not copied.
 - The task text tells the agent which skill to use. Tools, model and schema come from `agents.json`.
-- In Docker the folder is mounted read-only at `/app/runtime`, so you can edit skills and restart the container (`docker compose restart bdbot`) without a rebuild.
+- In Docker the folder is mounted read-only at `/app/runtime`. Changes to `CLAUDE.md`, skills and schemas apply from the next AI call; after changing `agents.json`, restart the container (`docker compose restart bdbot`). No rebuild is needed.
+- The agents see only this folder. The email sign-off (`templates/email signoffs/`) and the slide template (`templates/slide template/`) are added by the bot's code, not the agents. `club_materials/` becomes searchable in Stage 9 (`search_club_knowledge`); until then, put club facts the agents need in `CLAUDE.md`.
 
-## Before first use
-
-Replace every `[placeholder]` in `CLAUDE.md` (club name, what we do, your role, sign-off, portfolio descriptions). Until then, drafts will show placeholders, which is expected (FR-KB-04).
 
 ## Changing an output format
 
