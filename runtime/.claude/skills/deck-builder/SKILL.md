@@ -33,11 +33,11 @@ Do not number steps or stages yourself; the template already shows "1.", "2." an
 ### Deck order (8-10 slides)
 
 1. `title`
-2. `about`: club facts only (club profile, club materials); else `[placeholder: ...]`
+2. `about`: club facts only (the club context: name, what we do, key facts); else `[placeholder: ...]`
 3. For each selected portfolio, top first: a `points` slide (what it is, what the company gets, what we need from them). Add a `paragraphs` slide only if the portfolio needs more explanation. Optionally start a group of portfolio slides with a `section` slide.
 4. Past work: at most 2 `project_mentorship` or `project_funding` slides, only with real past projects from the club context or club materials, each listed in `club_sources`. If there is no source, use one slide with `[placeholder: past project]` text and list it in `placeholders`. Never invent a project, partner, result or amount.
 5. `process`: how the collaboration would run, in 4 steps.
-6. `timeline`: 5 stages from first meeting to delivery. Use dates only if known (e.g. Deep Learning Week dates in the club profile); else `[placeholder: date]`.
+6. `timeline`: 5 stages from first meeting to delivery. Use dates only if known (e.g. Deep Learning Week dates in the club context); else `[placeholder: date]`.
 7. `thank_you`: always last.
 
 `title`, `about` and `thank_you` appear once each; other types may repeat.
@@ -56,7 +56,7 @@ Do not number steps or stages yourself; the template already shows "1.", "2." an
 
 ## edit_deck → `schemas/deck.json`
 
-Input: `previous` deck, `instruction` naming slides (for example "Slide 4: add the budget range").
+Input: `previous` deck, `instruction` naming slides (for example "Slide 4: add the budget range"), `slides_named`: the slide numbers the bot read from the instruction (change only these).
 
 - Change only the named slides. Return the full deck with every other slide exactly as before, same numbers and text.
 - A named slide may change its `type` only if the instruction asks for it.
