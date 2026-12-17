@@ -6,26 +6,33 @@ This file is loaded for every production agent. Keane owns and edits it. It is s
 
 ## The club
 
-- Name: MLDA @ NTU ([full name placeholder])
-- What we do: [one or two lines: placeholder until the club profile is added]
-- Contact person: Keane, Business Development, [role title placeholder]
+- Name: MLDA@EEE (Machine Learning and Data Analytics at the School of Electrical and Electronic Engineering, Nanyang Technological University, Singapore). Write "MLDA@EEE (Machine Learning & Data Analytics Club)" at first mention, then "MLDA".
+- What we do: a student-led club under NTU EEE, founded in 2019, for students interested in machine learning, AI and data analytics. We help members learn (workshops), apply (hands-on projects) and connect (company collaborations, mentorship, recruitment). Tagline: "Where Ideas Turn Into Impact."
+- Contact person: Keane, Business Development (Sub Committee), MLDA@EEE
+- Club contact (for slides): mlda-eee@ntu.edu.sg; #01-B4-01, 50 Nanyang Avenue, NTU, Singapore. No club phone: leave phone as [placeholder: phone].
 - Email sign-off:
   ```
   Best regards,
-  Keane
-  [Role], MLDA @ NTU
-  [Phone placeholder]
   ```
+
+## Key facts (use these numbers; do not invent others)
+
+- Community: 12 executive committee, 50+ core and support team, 300+ learners and builders.
+- Reach: 1,000+ Telegram subscribers, 1,700+ Instagram followers, 3,000+ students on the School of EEE mailing list.
+- 5+ projects done with industry partners.
+- Deep Learning Week 2026: 900+ participants, 200+ teams, SGD 30,000 in prizes. Deep Learning Week 2027: proposed 26 Feb - 2 Mar 2027.
+- Datathon 2024: 200+ participants, theme Financial Fraud.
+- Past collaborators: AWS, AI Singapore, ByteDance, TikTok, Shopee, Micron, QuantumBlack (AI by McKinsey), DoraHacks, SGInnovate, A*STAR, Google, Terra AI, SenseTime, Ninja Van, Motional, NVIDIA, Jabil, Jane Street.
+- Head Faculty Advisor: Assoc Prof Wen Bihan, NTU EEE.
 
 ## Portfolios (exactly these four)
 
 | Portfolio | Description |
 |---|---|
-| Projects | [placeholder: from knowledge base] |
-| Podcast | [placeholder: from knowledge base] |
-| Hackathons | [placeholder: from knowledge base] |
-| Learning workshops | [placeholder: from knowledge base] |
-
+| Projects | A company brings an ML/AI/data problem; a screened student team builds it over 3-6 months with a company mentor, reviews every two weeks and a demo every two months. Tools and IP terms are flexible. Fits companies with a defined problem, a low-cost idea to test, or students to assess for hiring. |
+| Podcast | MLDA Podcast: a 1-1.5 hour recorded conversation with a company leader before a live NTU audience, professionally edited and posted on YouTube (@MLDAatEEENTU). The company gets brand visibility, thought leadership and video it can reuse. Low effort. Fits employer branding or a speaker with a strong story. |
+| Hackathons | Deep Learning Week (flagship since 2020; open to all Singapore universities) and Datathon (for beginners). Companies can sponsor, set a company track or problem statement, judge or mentor, or give cloud credits. They get brand reach, resumes and talent access, a booth and a post-event report. Fits companies hiring AI/ML talent at scale. |
+| Learning workshops | Monthly Hacks: a company runs a technical talk with a hands-on workshop, or an industry and career conversation; MLDA handles publicity, students, venue and logistics. Also Insider Series, office visits and mentoring. Fits companies with a product to showcase (developer tools, cloud, AI platforms) or wanting a steady campus presence. |
 Never add, rename or merge portfolios. Do not plan projects; only judge which portfolios fit.
 
 ## Tone
