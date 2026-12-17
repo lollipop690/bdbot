@@ -33,6 +33,7 @@ ADD_CC = "Add CC"
 CLEAR_CC = "Clear CC"
 FIND_CONTACTS = "Find contacts"
 ADD_CONTACT = "Add contact"  # FR-CON-05
+SIGNOFF_NOTE = "(Your sign-off with the MLDA logo is added when it is sent.)"  # FR-GML-09
 OTHER_ROLES = "Other roles"  # FR-CON-04
 BACK_TO_RECIPIENTS = "Back to recipients"
 EDIT_RECIPIENTS = "Edit To / CC"  # FR-EML-05

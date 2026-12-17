@@ -520,7 +520,7 @@ def email_screen(project: Project, draft: Email, intro: str = "") -> Screen:
         f"Stage 5: Email draft (version {draft.version})\n"
         f"To: {', '.join(project.to) or '(none)'}\n"
         f"CC: {', '.join(project.cc) or '(none)'}\n"
-        f"Subject: {draft.subject}\n\n{draft.body}"
+        f"Subject: {draft.subject}\n\n{draft.body}\n{s.SIGNOFF_NOTE}"
     )
     if draft.version > 1:
         text += "\n\n(Earlier versions are kept.)"

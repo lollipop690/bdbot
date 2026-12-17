@@ -84,7 +84,7 @@ def followup_screen(project: Project, draft: Email, intro: str = "") -> Screen:
     text = (
         f"Follow-up draft: {label} (version {draft.version}). {project.company}\n"
         f"{_recipients_line(project.to, project.cc)}\n"
-        f"Subject: {draft.subject}\n\n{draft.body}"
+        f"Subject: {draft.subject}\n\n{draft.body}\n{s.SIGNOFF_NOTE}"
     )
     if intro:
         text = f"{intro}\n\n{text}"

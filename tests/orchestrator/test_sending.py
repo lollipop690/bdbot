@@ -297,3 +297,10 @@ async def test_missing_signoff_is_sent_plain_and_owner_told__FR_GML_09(bot, mail
     await bot.to_sent()
     assert mail.sent[0].signoff is None
     assert sending.NO_SIGNOFF in bot.text
+
+
+async def test_draft_says_the_signoff_is_added_on_send__FR_GML_09(bot):
+    from orchestrator.screens import SIGNOFF_NOTE
+
+    await bot.to_email_draft()
+    assert SIGNOFF_NOTE in bot.text
