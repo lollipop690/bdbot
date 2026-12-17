@@ -197,6 +197,9 @@ Rules for B:
 
 - **Back** (stages 2-5, until the email is sent; also `/back`): return to any earlier stage, 1 to 4. Saved outputs are reused. A new company deletes everything saved after it (the only time saved work is removed); new portfolios make new versions of the brief, email draft and deck and keep the old ones.
 - **Find contacts** (Contact Finder agent): web search for publicly listed people in relevant roles, each with a source link and LinkedIn link. The owner can redirect the search. The bot never guesses email addresses; the owner picks the contact and confirms To and CC.
+- **Add contact** (FR-CON-05): on the recipients step the owner types one line, "name, role, email, LinkedIn" (role and LinkedIn optional), then sets the contact as To or CC. LinkedIn links outside linkedin.com/in are dropped.
+- **Sign-off** (FR-GML-09): drafts end at "Best regards,"; the bot notes under each draft that the owner's sign-off (with the MLDA logo) is added when sent. Emails go as HTML with a plain-text copy.
+- **AI error** (NFR-INT-02): if an AI step fails, the bot says what failed and that the project is still at the same stage. After a button there is a Retry button; after typed text, the owner sends the same text again.
 - **Cancel** at any stage: the project is kept, counts in the duplicate check and can be reopened from A.
 
 ### A: Existing project

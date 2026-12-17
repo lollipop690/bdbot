@@ -10,9 +10,9 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 1 Project skeleton | Done | 2026-12-16 | Repo is public by choice (private-repo item unticked); Gmail values are placeholders until Stage 4 |
 | 2 Bot layer | Done | 2026-12-16 | Merged into main and pushed |
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
-| 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main (not pushed). Reconnect notice is wired in Stages 5/8 |
-| 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main (not pushed) |
-| 6 Agents (Claude) | Not started | | |
+| 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main and pushed. Reconnect notice is wired in Stages 5/8 |
+| 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
+| 6 Agents (Claude) | Waiting for review | 2026-12-17 | All [Agent] items built on branch stage-6 (445 tests). Keane: fill runtime/CLAUDE.md placeholders, end the sign-off at "Best regards,", then the live [Review] run |
 | 7 Files | Not started | | |
 | 8 Sending, tracking and follow-ups | Not started | | |
 | 9 Knowledge base | Not started | | |
@@ -61,6 +61,16 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 5 — stage buttons, duplicate check, Search again, Back, Cancel/Reopen, Existing project, /update_status, follow-ups, tests (one commit: the items share one dispatcher) — df4e9bf
 - stage 5 — review fixes — e94138e
 - stage 5 — Documents on an opened project (FR-MENU-07, Keane's request) — 5bf0c53
+- stage 6 — FR-GML-09 and NFR-MAINT-02 added to the requirements (Keane approved) — 1a94f38
+- stage 6 — agents/base.py shared runner, migration 004 (usage_log.stage) — afb7967
+- stage 6 — Prospector, Researcher, Matcher, Writer, Contact Finder, Deck Builder, ClaudeAgents, fixtures; typed deck slides — 766a85a
+- stage 6 — log model, tokens, cost, duration and stage for every call (NFR-COST-01, NFR-MAINT-01) — afb7967, 6c212a5
+- stage 6 — AI error keeps the stage, Retry (NFR-INT-02); real agents wired into the bot — 6c212a5
+- stage 6 — HTML email with the sign-off added by code (FR-GML-09) — 4e99457, fad9183
+- stage 6 — model provider set in config, only agents/ changes (NFR-MAINT-02) — afb7967
+- stage 6 — Add contact button (FR-CON-05) — 3678653
+- stage 6 — scripts/try_agent.py for the live [Review] — 3af4ca5
+- stage 6 — review fixes — fd2b965
 
 ## Requirement coverage
 
@@ -93,8 +103,16 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-MENU-03..05 | Covered | orchestrator/company.py, projects.py | tests/orchestrator/test_navigation.py, tests/bot/test_projects_flow.py | |
 | FR-MENU-07 | Covered (text documents) | orchestrator/documents.py, tools/data.py document_counts, list_emails, send_record | tests/orchestrator/test_documents.py | Added by Keane 2026-12-16; files join it in Stage 7 |
 | FR-STS-01..03, NFR-SEC-04 | Covered | orchestrator/projects.py, tools/data.py set_status, status_log (003) | tests/orchestrator/test_sending.py, tests/tools/test_flow_data.py | FR-STS-03 on reply arrival: Stage 8 |
-| FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Flow covered (sample outputs) | orchestrator/outreach.py, agents/samples.py | tests/orchestrator/test_outreach.py | Real agents Stage 6; PDF and .pptx Stage 7 |
-| FR-CON-01..04, 06 | Covered (sample contacts) | orchestrator/outreach.py | tests/orchestrator/test_outreach.py | Brought forward from Stage 8 (Keane). FR-CON-05 Add contact button not built yet (data.add_contact is) |
+| FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Covered (real agents, not yet run live) | agents/researcher.py, matcher.py, writer.py, deck_builder.py; orchestrator/outreach.py | tests/agents/test_agents.py, tests/orchestrator/test_outreach.py | PDF and .pptx Stage 7. FR-MAT-06 answers trimmed to 3 sentences in code (matcher skill says 2-4) |
+| FR-FIND-01, 04 | Covered (real agent) | agents/prospector.py, orchestrator/company.py | tests/agents/test_agents.py, tests/orchestrator/test_company.py | |
+| TR-03, TR-04, TR-05 | Covered | agents/base.py (tools, model and skill from runtime/agents.json; runs in a copy of runtime/ only), agents/team.py | tests/agents/test_base.py | TR-02: the stage machine is Python (orchestrator/), not an SDK Orchestrator agent: wording to decide with Keane |
+| NFR-COST-01, NFR-MAINT-01 | Covered (logging) | agents/base.py _log_usage, orchestrator/ai.py, tools/data.py log_usage, migration 004 | tests/agents/test_base.py, tests/orchestrator/test_ai.py, tests/tools/test_logs.py | Per-project and per-month totals can be read from usage_log; no report screen (not required) |
+| NFR-MAINT-02 | Covered | config.py MODEL_PROVIDER, agents/base.py BACKENDS, make_backend | tests/agents/test_base.py | Added 2026-12-17. Only the claude backend exists; Anthropic SDK fallback (TR-16) if the Pi needs it |
+| NFR-INT-02 | Covered (bot paths) | orchestrator/flow.py ai_failed, outreach.check_move | tests/orchestrator/test_ai_errors.py | Stage 8 jobs (reminders) must catch AgentError too |
+| FR-GML-09 | Covered | tools/signoff.py, tools/gmail.py _build, orchestrator/sending.py, agents/writer.py end_at_closing, closing_check | tests/tools/test_signoff.py, tests/orchestrator/test_sending.py, tests/agents/test_agents.py | Added 2026-12-17. Outlook backend (Stage 12) must build the same HTML |
+| NFR-QUAL-01 | Relies on the skills | runtime/CLAUDE.md rule 2; placeholders list in the brief, email and deck schemas | tests/agents (fixtures) | No code check for invented club facts; check in the [Review] run |
+| NFR-PRIV-01, 03 | Covered | agents/contact_finder.py clean_contact, tools/data.py add_contact | tests/agents/test_agents.py | Agent avoiding LinkedIn pages is checked in the live run |
+| FR-CON-01..06 | Covered (real Contact Finder) | orchestrator/outreach.py (find_contacts, on_add_contact_text), agents/contact_finder.py | tests/orchestrator/test_outreach.py, tests/agents/test_agents.py | Add contact (FR-CON-05) built in Stage 6: one line "name, role, email, LinkedIn" |
 | FR-EML-01..07, FR-ACC-03 | Covered (sample drafts, real Gmail send) | orchestrator/outreach.py, sending.py, tools/data.py record_sent | tests/orchestrator/test_outreach.py, test_sending.py | Reply tracking itself is Stage 8 |
 | FR-FUP-02..06, FR-GML-08, FR-TRK-03 (on send) | Covered (sample drafts, real send) | orchestrator/sending.py | tests/orchestrator/test_sending.py | Brought forward (Keane). Answer from the latest reply: Stage 8 |
 | FR-GML-05 | Covered | tools/mail.py check_recipients (in backend and mailbox.send), config | tests/tools/test_gmail.py, tests/tools/test_mail.py, tests/test_config.py | Telegram message naming the address comes with Approve & Send |
@@ -125,7 +143,10 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - Stage 5 (2026-12-16): outputs are fixed samples from agents/samples.py, shaped like runtime/schemas; Stage 6 puts the real agents in bot_data["agents"] (bot/main.py) with the same async methods. A company whose name contains "low" shows the "No suitable portfolio" path.
 - Stage 5: email drafts live in the email table only (versions per kind, based_on JSON says what each was made from); stage_output has no email_draft rows.
 - Stage 5 (Keane): Approve & Send really sends through Gmail (GMAIL_TEST_RECIPIENTS guard applies), and the recipients step and follow-up menu came forward from Stage 8. Stage 8 still adds the 15-minute reply check, reply notices, the 7-day reminder job (with Skip, not Discard), "Answer from the latest reply", and the reply-check Reconnect.
-- Stage 5: FR-CON-05 Add contact (name, role, email, LinkedIn) button is not built; Change To covers typing an address. Add it in Stage 6 with the Contact Finder.
+- Stage 6 (2026-12-17): agents run through agents/base.py AgentRunner in a temp copy of runtime/ (CLAUDE.md, agents.json, .claude/, schemas/ only), so the repo-root CLAUDE.md never loads, on the laptop too. The agent CLI gets ANTHROPIC_API_KEY; the bot's other secrets are blanked.
+- Stage 6: Writer output is cut after the closing line ("Best regards,") and must contain one; the sign-off from templates/email signoffs/ is added on send (FR-GML-09). The HTML file's image paths (email_signoff_images/...) are read from the same folder.
+- Stage 7: the deck is typed slides (runtime/schemas/deck.json); orchestrator/outreach.slide_lines shows them as text. Fill the club template from these types.
+- Stage 8: reminder jobs call agents outside flow.py, so catch agents.base.AgentError there (NFR-INT-02).
 - Stage 7 (Keane, 2026-12-16): FR-PIT-06 meeting notes PDF (agenda, talking points, what each slide covers), separate from the .pptx, with a Meeting notes PDF button at stage 6 and under Documents; also add the brief PDF and .pptx to Documents (FR-MENU-07). Checklist items added.
 - Stage 5: sends save their record after Gmail accepts; if saving fails twice the bot says "sent but not saved, do not send again" (logged with the message ID).
 - SQLite calls run on the event loop (fast at this size). Use asyncio.to_thread for heavy reads in the reply check (Stage 8).
