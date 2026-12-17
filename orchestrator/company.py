@@ -113,7 +113,12 @@ async def run_search(ctx: Ctx, project: Project, criteria: str) -> list[Screen]:
     """One search round (FR-FIND-01). Companies shown before are left out (FR-FIND-04)."""
     rounds = data.output_versions(ctx.conn, project.id, "search_round")
     exclude = [c["name"] for r in rounds for c in r.content.get("companies", [])]
-    result = await ctx.agents.find_companies(project.id, criteria, exclude)
+    previous = [
+        x.company
+        for x in data.list_projects(ctx.conn, owner_id=ctx.user_id)
+        if x.company and x.id != project.id
+    ]
+    result = await ctx.agents.find_companies(project.id, criteria, exclude, previous)
     shown = data.shown_keys(ctx.conn, project.id)
     companies, keys = [], set()
     for c in result.get("companies", []):

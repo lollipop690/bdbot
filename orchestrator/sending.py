@@ -139,6 +139,10 @@ async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> li
     if len(given) > MAX_INPUT:
         return [screen(f"That is too long ({MAX_INPUT} characters at most).")]
     company = project.company or ""
+    thread = [
+        {"kind": e.kind, "subject": e.subject, "body": e.body, "sent_at": e.sent_at}
+        for e in data.sent_emails(ctx.conn, project.id)
+    ]
     if kind == "reminder":
         outreach = next(
             (e for e in data.sent_emails(ctx.conn, project.id) if e.kind == "outreach"), None
@@ -149,11 +153,12 @@ async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> li
             company,
             original or {"subject": "", "body": ""},
             project.reminder_count + 1,
+            thread,
         )
     elif kind == "thank_you":
-        made = await ctx.agents.write_thank_you(project.id, company, given)
+        made = await ctx.agents.write_thank_you(project.id, company, given, thread)
     else:
-        made = await ctx.agents.write_answer(project.id, company, given)
+        made = await ctx.agents.write_answer(project.id, company, given, thread)
     draft = data.create_email(
         ctx.conn,
         project.id,

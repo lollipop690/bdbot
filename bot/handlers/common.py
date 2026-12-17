@@ -45,7 +45,7 @@ def make_ctx(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Ctx:
     user = update.effective_user
     bot_data = context.bot_data
     if "agents" not in bot_data:
-        bot_data["agents"] = SampleAgents()  # Stage 6 puts the real agents here
+        bot_data["agents"] = SampleAgents()  # only when build_app did not set them (tests)
 
     async def say(text: str) -> None:
         await context.bot.send_message(chat_id=chat_id, text=text)

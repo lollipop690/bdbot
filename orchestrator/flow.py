@@ -13,11 +13,12 @@ import sqlite3
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
+from agents.base import AgentError
 from orchestrator import company, documents, outreach, projects, sending
 from orchestrator import screens as s
 from orchestrator.context import Ctx
-from orchestrator.screens import Screen, screen
-from orchestrator.stages import Stage
+from orchestrator.screens import Screen, btn, screen
+from orchestrator.stages import STAGE_LABELS, Stage
 from storage.db import connect
 from storage.models import Project
 from tools import data
@@ -158,6 +159,9 @@ async def press(ctx: Ctx, action: str, args: list[str]) -> list[Screen]:
     except outreach.MoveRefused:
         log.warning("stage move refused for project %s", project.id)
         return [screen(s.CLOSED)]
+    except AgentError as err:  # NFR-INT-02: say what failed; the stage is unchanged
+        log.warning("AI step failed for project %s: %s", project.id, err)
+        return [ai_failed(ctx, project.id, err, btn(s.RETRY, action, *args))]
 
 
 async def handle_text(ctx: Ctx, text: str) -> list[Screen]:
@@ -180,17 +184,39 @@ async def handle_text(ctx: Ctx, text: str) -> list[Screen]:
     route = TEXTS.get(ctx.awaiting or "")
     if route is None:
         if project.stage == Stage.MATCH:  # FR-MAT-06: a question about the ranking
-            return await outreach.on_ranking_question(ctx, project, text)
+            try:
+                return await outreach.on_ranking_question(ctx, project, text)
+            except AgentError as err:
+                log.warning("AI step failed for project %s: %s", project.id, err)
+                return [ai_failed(ctx, project.id, err)]
         return [screen(s.TEXT_HINT)]
     step, stages = route
     if project.stage not in stages:
         ctx.open(project.id)
         return [screen(s.CLOSED)]
+    awaiting, pending = ctx.awaiting, dict(ctx.pending)
     try:
         return await step(ctx, project, text)
     except outreach.MoveRefused:
         log.warning("stage move refused for project %s", project.id)
         return [screen(s.CLOSED)]
+    except AgentError as err:  # NFR-INT-02: keep waiting for the same text
+        log.warning("AI step failed for project %s: %s", project.id, err)
+        ctx.await_text(project.id, awaiting, pending)
+        return [ai_failed(ctx, project.id, err)]
+
+
+def ai_failed(ctx: Ctx, project_id: int, err: AgentError, retry=None) -> Screen:
+    """NFR-INT-02, NFR-USE-02: what failed, that nothing changed, and what to do next."""
+    project = data.get_project(ctx.conn, project_id)
+    where = STAGE_LABELS.get(project.stage, project.stage) if project else "its stage"
+    text = (
+        f"The AI step did not work ({err.agent}: {err.message}). Nothing was changed: "
+        f"the project is still at {where}. "
+    )
+    if retry is not None:
+        return screen(text + "Press Retry, or try again later.", [retry])
+    return screen(text + "Send the same text again to retry, or try again later.")
 
 
 async def back_command(ctx: Ctx) -> list[Screen]:

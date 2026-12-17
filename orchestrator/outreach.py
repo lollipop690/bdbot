@@ -40,12 +40,40 @@ class MoveRefused(Exception):
     """A stage move that the stage rules do not allow."""
 
 
+def check_move(project: Project, stage: Stage) -> None:
+    """Refuse a move the stage rules do not allow, before any AI call is made."""
+    if project.stage != stage and not can_move(project.stage, stage, project.cancelled_at_stage):
+        raise MoveRefused(f"{project.stage} -> {stage}")
+
+
 def move(ctx: Ctx, project: Project, stage: Stage) -> Project:
+    """Move after the stage's output is saved, so a failed AI step changes nothing
+    (NFR-INT-02)."""
     if project.stage == stage:
         return project
-    if not can_move(project.stage, stage, project.cancelled_at_stage):
-        raise MoveRefused(f"{project.stage} -> {stage}")
+    check_move(project, stage)
     return data.set_stage(ctx.conn, project.id, stage)
+
+
+def _content(ctx: Ctx, project: Project, kind: str) -> dict:
+    out = data.latest_output(ctx.conn, project.id, kind)
+    return out.content if out else {}
+
+
+def ranked_portfolios(ctx: Ctx, project: Project) -> list[str]:
+    """The selected portfolios, top-ranked first (FR-EML-01, deck order)."""
+    order = [x["portfolio"] for x in sorted_scores(_content(ctx, project, "ranking"))]
+    return sorted(project.portfolios, key=lambda p: order.index(p) if p in order else 9)
+
+
+def company_hints(ctx: Ctx, project: Project) -> dict:
+    """Website and search words for the chosen company, if it came from a search round."""
+    key = data.company_key(project.company or "")
+    for r in reversed(data.output_versions(ctx.conn, project.id, "search_round")):
+        for c in r.content.get("companies", []):
+            if data.company_key(c.get("name", "")) == key:
+                return {"website": c.get("website"), "criteria": r.content.get("criteria")}
+    return {}
 
 
 def _nav_row(project: Project, back: bool = True) -> list:
@@ -90,11 +118,14 @@ def research_screen(project: Project, out: StageOutput, intro: str = "") -> Scre
 
 
 async def enter_research(ctx: Ctx, project: Project, intro: str = "") -> list[Screen]:
-    project = move(ctx, project, Stage.RESEARCH)
+    check_move(project, Stage.RESEARCH)
     out = data.latest_output(ctx.conn, project.id, "profile")
     if out is None:
-        profile = await ctx.agents.research_company(project.id, project.company)
+        profile = await ctx.agents.research_company(
+            project.id, project.company, **company_hints(ctx, project)
+        )
         out = data.save_output(ctx.conn, project.id, "profile", profile)
+    project = move(ctx, project, Stage.RESEARCH)
     return [research_screen(project, out, intro)]
 
 
@@ -138,12 +169,12 @@ def ranking_screen(
 
 
 async def enter_match(ctx: Ctx, project: Project, intro: str = "") -> list[Screen]:
-    project = move(ctx, project, Stage.MATCH)
+    check_move(project, Stage.MATCH)
     out = data.latest_output(ctx.conn, project.id, "ranking")
     if out is None:
-        profile = data.latest_output(ctx.conn, project.id, "profile")
-        ranking = await ctx.agents.match_portfolios(project.id, profile.content if profile else {})
+        ranking = await ctx.agents.match_portfolios(project.id, _content(ctx, project, "profile"))
         out = data.save_output(ctx.conn, project.id, "ranking", ranking)
+    project = move(ctx, project, Stage.MATCH)
     if not project.portfolios and sorted_scores(out.content):  # FR-MAT-02: top pre-selected
         top = sorted_scores(out.content)[0]["portfolio"]
         project = data.set_portfolios(ctx.conn, project.id, [top])
@@ -196,7 +227,9 @@ async def on_ranking_question(ctx: Ctx, project: Project, text: str) -> list[Scr
     if len(text) > MAX_COMMENT:
         return [screen(TOO_LONG)]
     out = data.latest_output(ctx.conn, project.id, "ranking")
-    answer = await ctx.agents.ranking_question(project.id, text, out.content if out else {})
+    answer = await ctx.agents.ranking_question(
+        project.id, text, out.content if out else {}, _content(ctx, project, "profile")
+    )
     return [screen(answer)] + ([ranking_screen(project, out)] if out else [])
 
 
@@ -233,7 +266,7 @@ def brief_screen(project: Project, out: StageOutput) -> Screen:
 
 
 async def enter_brief(ctx: Ctx, project: Project) -> list[Screen]:
-    project = move(ctx, project, Stage.BRIEF)
+    check_move(project, Stage.BRIEF)
     out = data.latest_output(ctx.conn, project.id, "brief")
     # FR-NAV-02/03: reuse the brief made for these portfolios; otherwise a new version.
     if out is None or out.content.get("_portfolios") != project.portfolios:
@@ -248,6 +281,7 @@ async def enter_brief(ctx: Ctx, project: Project) -> list[Screen]:
         out = data.save_output(
             ctx.conn, project.id, "brief", {**brief, "_portfolios": project.portfolios}
         )
+    project = move(ctx, project, Stage.BRIEF)
     return [brief_screen(project, out)]
 
 
@@ -334,7 +368,14 @@ async def on_address_text(ctx: Ctx, project: Project, text: str, field: str) -> 
 async def find_contacts(ctx: Ctx, project: Project, focus: str | None) -> list[Screen]:
     """FR-CON-03, 04: publicly listed people with source and LinkedIn links. The email
     is shown only when it was published, with its source (FR-CON-06)."""
-    result = await ctx.agents.find_contacts(project.id, project.company, focus)
+    result = await ctx.agents.find_contacts(
+        project.id,
+        project.company,
+        focus,
+        _content(ctx, project, "profile"),
+        ranked_portfolios(ctx, project),
+        [c.name for c in data.list_contacts(ctx.conn, project.id)],
+    )
     lines = [f"Contacts at {project.company}. {result.get('search_summary', '')}".strip()]
     rows = []
     for i, c in enumerate(result.get("contacts", []), start=1):
@@ -453,6 +494,8 @@ async def outreach_draft(ctx: Ctx, project: Project, intro: str = "") -> Screen:
             brief.content if brief else {},
             project.portfolios,
             to_name,
+            project.cc,
+            _content(ctx, project, "ranking"),
         )
         draft = data.create_email(
             ctx.conn, project.id, "outreach", made["subject"], made["body"], want
@@ -599,20 +642,25 @@ async def enter_pitch(ctx: Ctx, project: Project, intro: str = "") -> list[Scree
     """FR-PIT-01, FR-PIT-05: only after the outreach email is sent."""
     if not data.outreach_sent(ctx.conn, project.id):
         return [screen(s.CLOSED)]
-    project = move(ctx, project, Stage.PITCH) if project.stage == Stage.EMAIL else project
+    if project.stage == Stage.EMAIL:
+        check_move(project, Stage.PITCH)
     out = data.latest_output(ctx.conn, project.id, "deck")
     if out is None or out.content.get("_portfolios") != project.portfolios:
-        profile = data.latest_output(ctx.conn, project.id, "profile")
-        brief = data.latest_output(ctx.conn, project.id, "brief")
+        sent = next(
+            (e for e in data.sent_emails(ctx.conn, project.id) if e.kind == "outreach"), None
+        )
         deck = await ctx.agents.build_deck(
             project.id,
-            profile.content if profile else {},
-            brief.content if brief else {},
-            project.portfolios,
+            _content(ctx, project, "profile"),
+            _content(ctx, project, "brief"),
+            ranked_portfolios(ctx, project),
+            {"subject": sent.subject, "body": sent.body} if sent else None,
         )
         out = data.save_output(
             ctx.conn, project.id, "deck", {**deck, "_portfolios": project.portfolios}
         )
+    if project.stage == Stage.EMAIL:
+        project = move(ctx, project, Stage.PITCH)
     ctx.open(project.id)
     return [deck_screen(project, out, intro)]
 

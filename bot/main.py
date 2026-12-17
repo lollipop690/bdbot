@@ -21,7 +21,6 @@ from telegram.ext import (
     filters,
 )
 
-from agents.samples import SampleAgents
 from bot.allowlist import allowlist_guard
 from bot.errors import on_error
 from bot.handlers.account import account_command, setup_command
@@ -33,6 +32,7 @@ from bot.handlers.status import status_command
 from bot.handlers.update_status import update_status_command
 from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
+from orchestrator.ai import make_agents
 from orchestrator.flow import open_database
 
 log = logging.getLogger("bdbot")
@@ -73,7 +73,7 @@ def build_app(cfg: Config, db: sqlite3.Connection) -> Application:
     app = Application.builder().token(cfg.telegram_bot_token).post_init(post_init).build()
     app.bot_data["cfg"] = cfg
     app.bot_data["db"] = db  # TR-08: handlers pass it to the orchestrator
-    app.bot_data["agents"] = SampleAgents()  # Stage 6 puts the real agents here
+    app.bot_data["agents"] = make_agents(cfg, db)  # TR-02, TR-03: the production agents
 
     # FR-ACC-01, NFR-SEC-02: group -1 runs before every other handler.
     app.add_handler(TypeHandler(Update, allowlist_guard), group=-1)
