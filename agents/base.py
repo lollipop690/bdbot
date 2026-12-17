@@ -79,6 +79,7 @@ class RawResult:
     usage: list[Usage] = field(default_factory=list)
     duration_ms: int | None = None
     error: str | None = None  # set when the service said the call failed
+    status: int | None = None  # HTTP status of that failure, if known
 
 
 class Backend(Protocol):
@@ -185,7 +186,7 @@ class AgentRunner:
             self._log_usage(task, raw, model, project_id, stage)
             if raw.error:  # NFR-INT-02: the service failed; asking again rarely helps
                 log.warning("%s failed: %s", task.name, raw.error)
-                raise AgentError(task.skill, "the AI service returned an error")
+                raise AgentError(task.skill, service_message(raw.status))
             output = _parse(raw.output, schema)
             problems = schema_problems(schema, output)
             if not problems and check is not None:
@@ -295,7 +296,7 @@ class ClaudeSdkBackend:
         )
 
     async def call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult:
-        from claude_agent_sdk import ResultMessage, query
+        from claude_agent_sdk import ResultError, ResultMessage, query
 
         result = RawResult(output=None, error="no result message")
         with tempfile.TemporaryDirectory(prefix="bdbot-runtime-") as tmp:
@@ -310,10 +311,24 @@ class ClaudeSdkBackend:
             options = self.options(task, model, schema, cwd)
             # Read the stream to its end and close it, so the CLI process always stops.
             async with contextlib.aclosing(query(prompt=prompt, options=options)) as stream:
-                async for msg in stream:
-                    if isinstance(msg, ResultMessage):
-                        result = result_from_message(msg, model, schema)
+                # After a failed result the SDK also raises ResultError; the result says why.
+                with contextlib.suppress(ResultError):
+                    async for msg in stream:
+                        if isinstance(msg, ResultMessage):
+                            result = result_from_message(msg, model, schema)
         return result
+
+
+def service_message(status: int | None) -> str:
+    """What went wrong at the AI service, in plain words with what to do next (NFR-INT-02)."""
+    if status in (401, 403):
+        return (
+            "the Claude API key was not accepted. Check ANTHROPIC_API_KEY in .env, "
+            "then run: docker compose up -d"
+        )
+    if status in (429, 529):
+        return "the AI service is busy or your usage limit is reached. Wait a few minutes"
+    return "the AI service returned an error" + (f" ({status})" if status else "")
 
 
 def cli_schema(schema: dict) -> dict:
@@ -346,8 +361,11 @@ def result_from_message(msg: Any, model: str, schema: dict | None) -> RawResult:
             )
         ]
     if msg.is_error:
-        detail = msg.subtype or "error"
-        return RawResult(output=None, usage=usage, duration_ms=msg.duration_ms, error=detail)
+        status = getattr(msg, "api_error_status", None)
+        detail = f"API error {status}" if status else msg.subtype or "error"
+        return RawResult(
+            output=None, usage=usage, duration_ms=msg.duration_ms, error=detail, status=status
+        )
     output = msg.structured_output if schema is not None else msg.result
     if schema is not None and output is None:
         output = msg.result  # JSON as text; parsed by the runner

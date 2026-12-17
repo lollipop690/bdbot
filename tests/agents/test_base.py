@@ -301,6 +301,37 @@ def test_result_from_message_reads_model_usage_and_errors():
     assert result_from_message(failed, "m", None).error == "error_max_turns"
 
 
+async def test_rejected_api_key_is_named_to_the_user__NFR_INT_02(monkeypatch):
+    """The SDK yields the failed result, then raises ResultError."""
+    import claude_agent_sdk
+
+    async def fake_query(*, prompt, options):
+        yield claude_agent_sdk.ResultMessage(
+            subtype="success",
+            duration_ms=5,
+            duration_api_ms=5,
+            is_error=True,
+            num_turns=1,
+            session_id="s",
+            result="API Error: 401",
+            api_error_status=401,
+        )
+        raise claude_agent_sdk.ResultError("failed", exit_code=1)
+
+    monkeypatch.setattr(claude_agent_sdk, "query", fake_query)
+    usage = []
+    r = AgentRunner(make_cfg(), ClaudeSdkBackend(make_cfg()), usage.append)
+    with pytest.raises(AgentError, match="API key was not accepted"):
+        await r.run("research_company", {}, project_id=1, stage="research")
+    assert len(usage) == 1  # failed calls are logged too
+
+
+def test_service_messages():
+    assert "Wait a few minutes" in base.service_message(429)
+    assert base.service_message(500) == "the AI service returned an error (500)"
+    assert base.service_message(None) == "the AI service returned an error"
+
+
 def test_runner_never_points_at_the_repo_root():
     assert base.RUNTIME_DIR.name == "runtime"
     assert base.RUNTIME_DIR != REPO_ROOT
