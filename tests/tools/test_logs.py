@@ -50,6 +50,15 @@ def test_log_usage_inserts(conn, project_id):
     )
 
 
+def test_log_usage_keeps_the_stage__NFR_MAINT_01(conn, project_id):
+    row_id = log_usage(
+        conn, agent="matcher", provider="claude", model="m", input_tokens=1,
+        output_tokens=1, project_id=project_id, duration_ms=5, stage="match",
+    )
+    row = conn.execute("SELECT stage, duration_ms FROM usage_log WHERE id = ?", (row_id,)).fetchone()
+    assert (row["stage"], row["duration_ms"]) == ("match", 5)
+
+
 def test_log_usage_without_project(conn):
     assert log_usage(conn, agent="prospector", provider="claude", model="m",
                      input_tokens=1, output_tokens=1)

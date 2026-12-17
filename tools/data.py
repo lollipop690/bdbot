@@ -282,12 +282,15 @@ def log_usage(
     project_id: int | None = None,
     cost_usd: float | None = None,
     duration_ms: int | None = None,
+    stage: str | None = None,
 ) -> int:
-    """Record one AI call with its provider, model and token use. Returns the log row ID."""
+    """Record one AI call with its provider, model, stage and token use (NFR-COST-01,
+    NFR-MAINT-01). Returns the log row ID."""
     with conn:
         cur = conn.execute(
             "INSERT INTO usage_log (project_id, agent, provider, model, input_tokens, "
-            "output_tokens, cost_usd, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "output_tokens, cost_usd, duration_ms, stage, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 project_id,
                 agent,
@@ -297,6 +300,7 @@ def log_usage(
                 output_tokens,
                 cost_usd,
                 duration_ms,
+                stage,
                 now_utc(),
             ),
         )
