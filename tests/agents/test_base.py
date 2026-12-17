@@ -224,6 +224,18 @@ def test_sdk_options_load_runtime_only__TR_05(tmp_path):
     assert opts.env["ANTHROPIC_API_KEY"] == "sk-test"
 
 
+def test_schemas_go_to_the_cli_without_the_draft_url__TR_05(tmp_path):
+    """The agent CLI stops on "$schema" 2020-12 ("not a valid JSON Schema")."""
+    backend = ClaudeSdkBackend(make_cfg())
+    with_schema = [t for t in load_tasks().values() if t.schema_path]
+    assert with_schema
+    for task in with_schema:
+        schema = base.load_schema(task.schema_path, base.RUNTIME_DIR)
+        sent = backend.options(task, "m", schema, tmp_path).output_format["schema"]
+        assert "$schema" not in sent
+        assert sent == {k: v for k, v in schema.items() if k != "$schema"}
+
+
 async def test_sdk_call_runs_in_a_copy_of_runtime_outside_the_repo(monkeypatch):
     import claude_agent_sdk
 

@@ -285,7 +285,9 @@ class ClaudeSdkBackend:
             permission_mode="dontAsk",
             model=model,
             max_turns=self.cfg.agent_max_turns,
-            output_format={"type": "json_schema", "schema": schema} if schema else None,
+            output_format=(
+                {"type": "json_schema", "schema": cli_schema(schema)} if schema else None
+            ),
             env={
                 **{name: "" for name in self.HIDDEN_ENV},
                 "ANTHROPIC_API_KEY": self.cfg.anthropic_api_key,
@@ -312,6 +314,12 @@ class ClaudeSdkBackend:
                     if isinstance(msg, ResultMessage):
                         result = result_from_message(msg, model, schema)
         return result
+
+
+def cli_schema(schema: dict) -> dict:
+    """The schema without "$schema": the agent CLI stops on the 2020-12 draft URL.
+    The runner still checks the answer against the full schema."""
+    return {key: value for key, value in schema.items() if key != "$schema"}
 
 
 def result_from_message(msg: Any, model: str, schema: dict | None) -> RawResult:
