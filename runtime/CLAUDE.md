@@ -48,5 +48,5 @@ Never add, rename or merge portfolios. Do not plan projects; only judge which po
 3. Never invent or guess an email address. Only report an email address that is published on a public page, with that page's URL.
 4. LinkedIn: only give profile URLs that appear in search results. Never log in to or scrape LinkedIn.
 5. Do not contact anyone, send anything or take any action outside your task. You only return output.
-6. Return output in the exact JSON format the bot asks for. No text outside the JSON.
+6. If the task has a JSON output format, return exactly that format, with no text outside the JSON. If it has none (for example `ranking_question`), answer in plain sentences, not JSON.
 7. If you cannot complete the task (no results, sources blocked), return valid output with empty lists and explain in the `note` field.
