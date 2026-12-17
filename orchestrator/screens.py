@@ -32,6 +32,7 @@ CHANGE_TO = "Change To"  # FR-CON-01
 ADD_CC = "Add CC"
 CLEAR_CC = "Clear CC"
 FIND_CONTACTS = "Find contacts"
+ADD_CONTACT = "Add contact"  # FR-CON-05
 OTHER_ROLES = "Other roles"  # FR-CON-04
 BACK_TO_RECIPIENTS = "Back to recipients"
 EDIT_RECIPIENTS = "Edit To / CC"  # FR-EML-05

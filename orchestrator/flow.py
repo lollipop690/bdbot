@@ -95,6 +95,7 @@ TEXTS: dict[str, tuple[TextStep, frozenset[str]]] = {
     "to_address": (_address_step("to_address"), frozenset({S.EMAIL})),
     "cc_address": (_address_step("cc_address"), frozenset({S.EMAIL})),
     "contact_focus": (outreach.on_focus_text, frozenset({S.EMAIL})),
+    "add_contact": (outreach.on_add_contact_text, frozenset({S.EMAIL})),  # FR-CON-05
     "refine": (outreach.on_refine_text, NOT_CANCELLED),
     "deck_edit": (outreach.on_deck_edit_text, frozenset({S.PITCH, S.DECK_READY})),
     "thanks_reason": (_followup_step("thank_you"), NOT_CANCELLED),

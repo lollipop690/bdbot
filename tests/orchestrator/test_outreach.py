@@ -108,7 +108,9 @@ async def test_recipients_first_and_to_required__FR_CON_01__FR_CON_02(bot):
     await bot.press("Approve")
     await bot.press("Understand")
     assert "To: (none)" in bot.text
-    assert bot.labels()[:5] == ["Change To", "Add CC", "Clear CC", "Find contacts", "Continue"]
+    assert bot.labels()[:6] == [
+        "Change To", "Add CC", "Clear CC", "Find contacts", "Add contact", "Continue"
+    ]
     await bot.press("Continue")
     assert bot.screens[0].text == NEED_TO
     await bot.press("Change To")
@@ -284,3 +286,45 @@ def test_every_typed_slide_shows_its_text__FR_PIT_01():
         assert text.startswith(f"Slide 1: {SLIDE_LABELS[kind]}")
         assert "Notes: say this" in text
         assert len(text.splitlines()) >= 3, kind
+
+
+async def _to_recipients(bot):
+    await bot.to_research()
+    await bot.press("Continue")
+    await bot.press("Approve")
+    await bot.press("Understand")
+
+
+async def test_add_contact_then_set_as_to__FR_CON_05(bot):
+    await _to_recipients(bot)
+    await bot.press("Add contact")
+    await bot.type("Jamie Tan, Head of Partnerships, jamie@acme.com, linkedin.com/in/jamietan")
+    assert "Contact saved: Jamie Tan, Head of Partnerships, jamie@acme.com" in bot.text
+    assert "LinkedIn: https://linkedin.com/in/jamietan" in bot.text
+    await bot.press("To: Jamie")
+    assert bot.project().to == ["jamie@acme.com"]
+    c = data.list_contacts(bot.conn, bot.project().id)[0]
+    assert c.source_url == "added by Keane"
+
+
+async def test_added_contact_drops_non_profile_linkedin__FR_CON_05(bot):
+    await _to_recipients(bot)
+    await bot.press("Add contact")
+    await bot.type("Sam Lee, sam@acme.com, https://www.linkedin.com/company/acme")
+    assert "LinkedIn link was left out" in bot.text
+    assert data.list_contacts(bot.conn, bot.project().id)[0].linkedin_url is None
+    await bot.press("CC: Sam")
+    assert bot.project().cc == ["sam@acme.com"]
+
+
+async def test_add_contact_needs_name_and_email(bot):
+    from orchestrator.outreach import CONTACT_NEEDS, parse_contact
+
+    await _to_recipients(bot)
+    await bot.press("Add contact")
+    await bot.type("Jamie Tan")
+    assert CONTACT_NEEDS in bot.text
+    await bot.type("Jamie Tan, jamie@acme.com")  # still waiting: second try works
+    assert "Contact saved" in bot.text
+    assert parse_contact("jamie@acme.com, Jamie") is None
+    assert parse_contact("A, a@x.com, b@x.com") is None

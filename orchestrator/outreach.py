@@ -26,6 +26,14 @@ ASK_TO = "Type the To address (several: separate them with commas)."
 ASK_CC = "Type the CC address to add (several: separate them with commas)."
 NEED_TO = "Add a To address first: press Change To or Find contacts."  # FR-CON-02
 ASK_FOCUS = "Type the role or team to look for, e.g. head of partnerships."
+ASK_CONTACT = (
+    "Type the contact on one line, separated by commas: name, role, email, LinkedIn link. "
+    "Role and LinkedIn are optional. E.g. Jamie Tan, Head of Partnerships, jamie@acme.com, "
+    "https://www.linkedin.com/in/jamietan"
+)
+CONTACT_NEEDS = (
+    "I need at least a name and an email address, separated by a comma. Type it again."
+)
 ASK_REFINE = "Type how to change the draft, e.g. shorter, or mention our hackathon."
 ASK_DECK_EDIT = "Type the change and name the slides, e.g. Slide 4: add dates."
 NAME_SLIDES = "Name the slides to change, e.g. Slide 4: add dates. Type it again."
@@ -311,7 +319,10 @@ def recipients_screen(project: Project, intro: str = "") -> Screen:
             btn(s.ADD_CC, s.RECIPIENTS, project.id, "cc"),
             btn(s.CLEAR_CC, s.RECIPIENTS, project.id, "clear"),
         ],
-        [btn(s.FIND_CONTACTS, s.RECIPIENTS, project.id, "find")],
+        [
+            btn(s.FIND_CONTACTS, s.RECIPIENTS, project.id, "find"),
+            btn(s.ADD_CONTACT, s.RECIPIENTS, project.id, "add"),
+        ],
         [btn(s.CONTINUE, s.RECIPIENTS, project.id, "go")],
         _nav_row(project),
     )
@@ -340,6 +351,9 @@ async def on_recipients(ctx: Ctx, project: Project, args: list[str]) -> list[Scr
     if choice == "focus":
         ctx.await_text(project.id, "contact_focus")
         return [screen(ASK_FOCUS)]
+    if choice == "add":
+        ctx.await_text(project.id, "add_contact")
+        return [screen(ASK_CONTACT)]
     if choice == "show":
         return [recipients_screen(project)]
     if choice == "go":
@@ -418,6 +432,58 @@ async def on_focus_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
     if len(text) > MAX_COMMENT:
         return [screen(TOO_LONG)]
     return await find_contacts(ctx, project, text)  # FR-CON-04
+
+
+def parse_contact(text: str) -> dict | None:
+    """"name, role, email, LinkedIn" in any order after the name; None without name+email."""
+    parts = [" ".join(p.split()) for p in text.split(",") if p.strip()]
+    if len(parts) < 2:
+        return None
+    name, rest = parts[0], parts[1:]
+    emails = [p for p in rest if data.is_email(p)]
+    links = [p for p in rest if p.lower().startswith(("http://", "https://", "www.", "linkedin."))]
+    roles = [p for p in rest if p not in emails and p not in links]
+    if data.is_email(name) or len(emails) != 1:
+        return None
+    link = links[0] if links else None
+    if link and not link.lower().startswith("http"):
+        link = f"https://{link}"
+    return {"name": name, "role": ", ".join(roles) or None, "email": emails[0], "linkedin": link}
+
+
+async def on_add_contact_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
+    """FR-CON-05: a contact the user adds; then set it as To or CC."""
+    if len(text) > MAX_COMMENT:
+        return [screen(TOO_LONG)]
+    given = parse_contact(text)
+    if given is None:
+        return [screen(CONTACT_NEEDS)]  # still waiting
+    saved = data.add_contact(
+        ctx.conn,
+        project.id,
+        given["name"],
+        given["role"],
+        given["email"],
+        given["linkedin"],
+        f"added by {ctx.user_name}",
+    )
+    lines = [f"Contact saved: {saved.name}, {saved.role or '[role not given]'}, {saved.email}"]
+    if saved.linkedin_url:
+        lines.append(f"LinkedIn: {saved.linkedin_url}")
+    elif given["linkedin"]:
+        lines.append("The LinkedIn link was left out: only profile links (linkedin.com/in/...) are kept.")
+    lines.append("Set this contact as To or CC.")
+    ctx.open(project.id)
+    return [
+        screen(
+            "\n".join(lines),
+            [
+                btn(f"To: {s.short(saved.name, 20)}", s.CONTACT, project.id, saved.id, "to"),
+                btn(f"CC: {s.short(saved.name, 20)}", s.CONTACT, project.id, saved.id, "cc"),
+            ],
+            [btn(s.BACK_TO_RECIPIENTS, s.RECIPIENTS, project.id, "show")],
+        )
+    ]
 
 
 async def on_contact(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
