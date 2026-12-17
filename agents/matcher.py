@@ -10,7 +10,7 @@ from agents.base import AgentRunner
 
 PORTFOLIOS = ("Projects", "Podcast", "Hackathons", "Learning workshops")
 STAGE = "match"
-MAX_SENTENCES = 3  # FR-MAT-06
+MAX_SENTENCES = 4  # FR-MAT-06: 2 to 4 sentences (Keane, 2026-12-17)
 
 
 def check(result: dict) -> list[str]:

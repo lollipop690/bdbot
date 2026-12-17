@@ -231,7 +231,7 @@ async def on_approve(ctx: Ctx, project: Project, args: list[str]) -> list[Screen
 
 
 async def on_ranking_question(ctx: Ctx, project: Project, text: str) -> list[Screen]:
-    """FR-MAT-06: a free-text question about the ranking (at most 3 sentences)."""
+    """FR-MAT-06: a free-text question about the ranking (2 to 4 sentences)."""
     if len(text) > MAX_COMMENT:
         return [screen(TOO_LONG)]
     out = data.latest_output(ctx.conn, project.id, "ranking")

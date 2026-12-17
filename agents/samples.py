@@ -120,7 +120,7 @@ class SampleAgents:
     async def ranking_question(
         self, project_id: int, question: str, ranking: dict, profile=None
     ) -> str:
-        """FR-MAT-06: at most 3 sentences."""
+        """FR-MAT-06: 2 to 4 sentences."""
         return (
             "Sample answer: the ranking is fixed sample data in this build stage. "
             "The Matcher agent will answer questions like this in Stage 6."

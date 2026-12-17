@@ -151,7 +151,7 @@ The bot uses the owner's Gmail through SMTP and IMAP with an app password until 
 | FR-MAT-03 | The system shall let the user add or remove portfolios, so that one or more are selected. | Must | When the user adds Podcast to Hackathons, then both are selected. | BR-04 |
 | FR-MAT-04 | The system shall block Approve when no portfolio is selected. | Must | Given none selected, when Approve is pressed, then the bot asks to select at least one. | BR-04 |
 | FR-MAT-05 | The system shall show "No suitable portfolio" and suggest Cancel when no score reaches the minimum of 50%. | Must | Given all scores below 50%, when the ranking shows, then the warning is shown. | BR-04 |
-| FR-MAT-06 | The system shall answer free-text questions about the ranking. | Should | When the user asks "Why not Projects?", then the bot answers in at most 3 sentences. | BR-04 |
+| FR-MAT-06 | The system shall answer free-text questions about the ranking. | Should | When the user asks "Why not Projects?", then the bot answers in 2 to 4 sentences. | BR-04 |
 
 ### Stage 4: Brief (BRF)
 

@@ -118,11 +118,11 @@ async def test_matcher_needs_all_four_portfolios__FR_MAT_01():
         await agents.match_portfolios(1, {})
 
 
-async def test_ranking_answer_is_at_most_three_sentences__FR_MAT_06():
+async def test_ranking_answer_is_at_most_four_sentences__FR_MAT_06():
     long = "One. Two! Three? Four. Five."
     agents, backend, _ = team(long)
     answer = await agents.ranking_question(1, "Why not Podcast?", fixture("match_portfolios"))
-    assert answer == "One. Two! Three?"
+    assert answer == "One. Two! Three? Four."
     assert backend.calls[0][1] == "claude-haiku-5-5"
 
 
