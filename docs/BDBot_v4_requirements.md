@@ -2,7 +2,7 @@
 
 15 Dec 2026 · Draft for team review
 
-BDBot v4 removes the lead role and lead approval: the member who runs a project reviews, approves and sends every email. Version 4.1 is a proof of concept for personal use, deployed on a Raspberry Pi at home, and designed so that it can later scale to the whole team. This document holds 9 business, 76 functional, 25 non-functional and 16 technical requirements. All earlier open questions are now settled as requirements (FR-ACC-04, 07, FR-FIND-05, FR-MAT-05, FR-BRF-02, FR-TRK-01, 04, FR-FUP-01, 02, FR-KB-01, 04, NFR-SCAL-02, NFR-COST-01, NFR-COMP-02, NFR-INT-03, TR-05, TR-16). It also describes the technical architecture of the Telegram bot and the external tools it needs.
+BDBot v4 removes the lead role and lead approval: the member who runs a project reviews, approves and sends every email. Version 4.1 is a proof of concept for personal use, deployed on a Raspberry Pi at home, and designed so that it can later scale to the whole team. This document holds 9 business, 77 functional, 26 non-functional and 16 technical requirements. All earlier open questions are now settled as requirements (FR-ACC-04, 07, FR-FIND-05, FR-MAT-05, FR-BRF-02, FR-TRK-01, 04, FR-FUP-01, 02, FR-KB-01, 04, NFR-SCAL-02, NFR-COST-01, NFR-COMP-02, NFR-INT-03, TR-05, TR-16). It also describes the technical architecture of the Telegram bot and the external tools it needs.
 
 ## Document info
 
@@ -15,7 +15,7 @@ BDBot v4 removes the lead role and lead approval: the member who runs a project 
 
 **Changes from v3:** the lead role, lead approval of outreach emails and lead rejection with reasons are removed (v3 BR-07, FR-ACC-02, FR-APR-01 to 04). All members have the same rights. Every send is logged with the member's name instead. All other v3 requirements are unchanged; business requirements are renumbered BR-01 to BR-09.
 
-**Gmail mailbox (Dec 2026):** until NTU Outlook is approved, the bot uses the owner's personal Gmail through SMTP and IMAP with an app password, and it may be used for live outreach (FR-GML-01 to 08, NFR-SEC-05, TR-17, TR-18). The Outlook requirements (FR-ACC-04 to 07, TR-06, TR-07, NFR-SEC-03) are optional (checklist Stage 12), not removed. Where other requirements say "Outlook", read "the connected mailbox". Companies see the owner's personal address, not an NTU one.
+**Gmail mailbox (Dec 2026):** until NTU Outlook is approved, the bot uses the owner's personal Gmail through SMTP and IMAP with an app password, and it may be used for live outreach (FR-GML-01 to 09, NFR-SEC-05, TR-17, TR-18). The Outlook requirements (FR-ACC-04 to 07, TR-06, TR-07, NFR-SEC-03) are optional (checklist Stage 12), not removed. Where other requirements say "Outlook", read "the connected mailbox". Companies see the owner's personal address, not an NTU one.
 
 ## Business context
 
@@ -102,6 +102,7 @@ The bot uses the owner's Gmail through SMTP and IMAP with an app password until 
 | FR-GML-06 | The system shall send and read mail through send\_email, check\_replies and get\_thread: send\_email returns Gmail's thread ID, saved as the project's first thread; follow-ups are sent in a chosen thread with reply headers; check\_replies looks for new messages in each of the project's threads and reports each one once, labelled "In the same thread". | Must | Given a sent email, when a reply arrives in its thread, then the next check reports it once, labelled "In the same thread". | BR-06, BR-07 |
 | FR-GML-07 | The system shall also find new mail outside the project's threads, sent since the first send, from the company's email domain (the domain of the project's To and CC addresses); for public domains (gmail.com, outlook.com, hotmail.com, yahoo.com, icloud.com and similar) only the exact To and CC addresses count. Such a thread is linked to the project by itself and reported once as "Separate email (new thread)", with a Not related button that unlinks it and stops further reports. | Must | Given To is jane@acme.com, when tom@acme.com sends a new email, then the owner gets a notice labelled "Separate email (new thread)" and the thread is tracked from then on. | BR-07 |
 | FR-GML-08 | The system shall send a follow-up that answers the company (an answer or a thank-you) in the thread of the company's latest reply, whichever thread that is, and a reminder in the thread of the club's last email; the same follow-up is never sent into more than one thread. | Must | Given the company last replied in their new thread, when the owner sends an answer, then it goes into that thread only; given the company then replies in the original thread, when the next answer is sent, then it goes into the original thread. | BR-06, BR-07 |
+| FR-GML-09 | The system shall send every email as HTML with a plain-text copy. The AI writes the body up to the closing line ("Best regards,"); the code then adds the owner's sign-off from templates/email signoffs/email_signoff.html, with its images embedded in the email, and the same sign-off as plain text in the plain-text copy. The AI never writes or changes the sign-off. If the sign-off file is missing, the email is sent as plain text without it and the owner is told. | Must | Given a draft, when Approve & Send is pressed, then the company receives the body followed by the sign-off with the MLDA logo shown, and a plain-text copy with the same text. | BR-06 |
 
 ### Start menu and projects (MENU)
 
@@ -284,6 +285,7 @@ Targets are set for the personal proof of concept and can be tightened for a tea
 | NFR-LOC-01 | The bot shall use English, Singapore time (UTC+8) and DD MMM YYYY dates. | Must |
 | NFR-COST-01 | AI token use shall be logged per project and per month; there is no cost cap. | Should |
 | NFR-MAINT-01 | Each agent call shall be logged with project, stage, model, tokens and duration. | Must |
+| NFR-MAINT-02 | The AI model provider shall be chosen in config (MODEL_PROVIDER, default claude); changing the provider shall change only the code in agents/, not the orchestrator, bot or storage. | Should |
 | NFR-INT-01 | When Outlook (Microsoft Graph) is unavailable or the sign-in has expired, send shall fail with a clear message and the draft shall stay unsent. | Must |
 | NFR-INT-02 | When the AI service fails, the bot shall show the error and keep the project at its current stage. | Must |
 | NFR-INT-03 | When Outlook returns a sending limit or throttling error, the bot shall keep the email unsent, tell the owner and let them retry later. | Must |
@@ -435,7 +437,7 @@ Every BR links to at least one FR; every FR links to a BR.
 | BR-03 Duplicate warning | FR-DUP-01, 02, 03, FR-FIND-02 | - |
 | BR-04 Research and matching | FR-RES-01, 02, 03, FR-MAT-01 to 06, FR-NAV-01, 02, 03 | NFR-PERF-02, NFR-INT-02 |
 | BR-05 Consistent material | FR-BRF-01, 02, 03, FR-EML-01, 02, 04, FR-PIT-01, 02, 03, 05, 06 | NFR-QUAL-01 |
-| BR-06 Member approves; sends logged | FR-ACC-02, 03, 04, 05, 06, 07, FR-GML-01 to 06, 08, FR-CON-01, 02, FR-EML-03, 05, 06 | NFR-SEC-02, 03, 04, 05, NFR-INT-01 |
+| BR-06 Member approves; sends logged | FR-ACC-02, 03, 04, 05, 06, 07, FR-GML-01 to 06, 08, 09, FR-CON-01, 02, FR-EML-03, 05, 06 | NFR-SEC-02, 03, 04, 05, NFR-INT-01 |
 | BR-07 Replies and follow-ups | FR-EML-07, FR-GML-04, 06, 07, 08, FR-TRK-01 to 05, FR-FUP-01 to 06 | NFR-INT-01 |
 | BR-08 Public contacts only | FR-CON-03 to 06 | NFR-PRIV-01, 02, 03 |
 | BR-09 Club knowledge | FR-KB-01 to 04 | NFR-QUAL-01 |

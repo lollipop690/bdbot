@@ -201,6 +201,9 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 - [ ] [Agent] Deck Builder: deck outline, agenda and talking points; edit only named slides (FR-PIT-01, 02).
 - [ ] [Agent] Log model, tokens and duration for every call in `usage_log` (NFR-COST-01, NFR-MAINT-01).
 - [ ] [Agent] On an AI error, show it and keep the project at its stage (NFR-INT-02).
+- [ ] [Agent] Send emails as HTML with a plain-text copy; the code adds the sign-off from `templates/email signoffs/` (FR-GML-09). Before this, change the sign-off block in `runtime/CLAUDE.md` so the Writer stops at "Best regards," ([You]).
+- [ ] [Agent] Model provider set in config; only `agents/` changes on a swap (NFR-MAINT-02).
+- [ ] [Agent] Add contact button: name, role, email, LinkedIn; set as To or CC (FR-CON-05).
 - [ ] [Review] Read each agent's output for one real company and update its skill in `runtime/`.
 
 **Done when:** a real project runs from stage 1 to stage 6 with Claude outputs.
