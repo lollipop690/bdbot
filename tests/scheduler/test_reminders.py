@@ -82,7 +82,8 @@ async def test_gmail_down_waits_an_hour(jobs, bot, mail, clock, agents):
     mail.check_fail = MailUnavailable("down")
     assert await jobs.remind() == []
     assert "write_reminder" not in agents.calls
-    assert jobs.queue.run_once.call_args.kwargs["when"] == 3600
+    again = jobs.queue.run_once.call_args.kwargs
+    assert again["when"] == 3600 and again["job_kwargs"]["misfire_grace_time"] is None
 
 
 async def test_paused_mailbox_makes_no_reminder__FR_GML_04(jobs, bot, mail, clock, agents):
@@ -148,6 +149,8 @@ def test_schedule__FR_TRK_01__FR_FUP_01(cfg):
     when = queue.run_daily.call_args.kwargs["time"]
     assert (when.hour, when.utcoffset()) == (9, timedelta(hours=8))
     queue.run_once.assert_called_once()
+    for add in (queue.run_repeating, queue.run_daily, queue.run_once):  # late is not skipped
+        assert add.call_args.kwargs["job_kwargs"]["misfire_grace_time"] is None
 
 
 async def test_old_reminder_is_not_sent_after_a_reply__FR_FUP_01(jobs, bot, mail, clock):

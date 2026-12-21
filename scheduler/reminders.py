@@ -20,6 +20,10 @@ log = logging.getLogger(__name__)
 
 RETRY_SECONDS = 3600
 
+# A late run still happens (once): by default a job over 1 second late is skipped, which a
+# busy start or a sleeping laptop easily causes.
+LATE_IS_FINE = {"misfire_grace_time": None, "coalesce": True}
+
 
 async def _say_nothing(text: str) -> None:
     """Jobs have no "Working…" message to show."""
@@ -51,7 +55,7 @@ async def reminder_job(context: ContextTypes.DEFAULT_TYPE) -> None:
             return
         if not result.complete:
             log.info("reminders wait: Gmail is not reachable, trying again in an hour")
-            context.job_queue.run_once(reminder_job, when=RETRY_SECONDS)
+            context.job_queue.run_once(reminder_job, when=RETRY_SECONDS, job_kwargs=LATE_IS_FINE)
             return
         for project in reminders.due_projects(conn):
             if project.id in result.failed:
@@ -67,7 +71,9 @@ async def reminder_job(context: ContextTypes.DEFAULT_TYPE) -> None:
                 await send_screens(context, owner_chat(context.bot_data["cfg"], project), [scr])
             except TelegramError as err:  # the draft is kept and shown next time
                 log.warning("reminder not shown, trying again later: %s", type(err).__name__)
-                context.job_queue.run_once(reminder_job, when=RETRY_SECONDS)
+                context.job_queue.run_once(
+                    reminder_job, when=RETRY_SECONDS, job_kwargs=LATE_IS_FINE
+                )
                 return
             if email_id is not None:
                 data.mark_reminder_shown(conn, email_id)
