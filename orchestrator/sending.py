@@ -69,6 +69,10 @@ ASK_QUESTION = "Paste their question (or the part of their reply to answer)."
 DISCARDED = "Draft discarded. Re-draft or back to menu?"
 MAX_INPUT = 2000
 MAX_REPLY = 8000  # characters of one reply given to the Writer
+REPLIED_SINCE = (
+    "Not sent: they replied after this reminder was written. Answer their reply instead, or use "
+    "Send follow-up on the project to write a new reminder."
+)
 NO_REPLY = "There is no reply to answer yet."
 REPLY_WITHOUT_TEXT = (
     "Their latest reply has no text I can read. Open it in Gmail, then paste their question here."
@@ -332,6 +336,15 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         return [screen(NOT_SENT_YET)]
     if email.kind == "reminder" and project.reminder_count >= data.MAX_REMINDERS:
         return [screen(MAX_REMINDERS_TEXT)]
+    if email.kind == "reminder" and data.replied_since(ctx.conn, project.id, email.created_at):
+        # FR-FUP-01: a reminder is for "no reply"; this draft is out of date.
+        return [
+            screen(
+                REPLIED_SINCE,
+                [btn(s.ANSWER_REPLY, s.REPLY_ANSWER, project.id)],
+                [btn(s.OPEN_PROJECT, s.OPEN, project.id)],
+            )
+        ]
     if not project.to:
         return again(NO_RECIPIENTS)
     if (email.to, email.cc) != (project.to, project.cc):  # FR-EML-03: send what was shown

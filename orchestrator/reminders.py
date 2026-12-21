@@ -22,6 +22,7 @@ from tools import data
 log = logging.getLogger(__name__)
 
 REMIND_AFTER = timedelta(days=7)
+RETRY_AFTER = timedelta(hours=12)  # after an AI error: the next daily check, not a restart
 
 
 def _waiting_draft(conn: sqlite3.Connection, project: Project) -> tuple[Email | None, bool]:
@@ -41,10 +42,12 @@ def _waiting_draft(conn: sqlite3.Connection, project: Project) -> tuple[Email | 
 
 def due_projects(conn: sqlite3.Connection) -> list[Project]:
     before = (datetime.now(UTC) - REMIND_AFTER).isoformat(timespec="seconds")
+    retry = (datetime.now(UTC) - RETRY_AFTER).isoformat(timespec="seconds")
     due = []
     for project in data.silent_projects(conn, before):
         unseen, had_draft = _waiting_draft(conn, project)
-        if unseen is not None or not had_draft:
+        may_write = not had_draft and not data.reminder_failed_since(conn, project.id, retry)
+        if unseen is not None or may_write:
             due.append(project)
     return due
 

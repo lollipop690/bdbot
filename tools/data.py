@@ -482,7 +482,8 @@ def other_project_threads(conn: sqlite3.Connection, project_id: int) -> list[str
 
 
 def known_message_ids(conn: sqlite3.Connection, project_id: int) -> set[str]:
-    """The project's own sent emails and the replies already saved: no need to read again."""
+    """The project's own sent emails and the replies already saved: no need to read again.
+    Replies of every project: one message is reported once, for one project only."""
     rows = conn.execute(
         "SELECT message_id FROM reply UNION SELECT mail_message_id FROM email "
         "WHERE project_id = ? AND mail_message_id IS NOT NULL",
@@ -492,13 +493,13 @@ def known_message_ids(conn: sqlite3.Connection, project_id: int) -> set[str]:
 
 
 def _refresh_thread_state(conn: sqlite3.Connection, project_id: int) -> None:
-    """FR-TRK-03: replied if a linked reply came after the club's last email, else awaiting
-    reply. Never touches the user-set status (FR-STS-03). Caller holds the transaction."""
+    """FR-TRK-03: replied if a linked reply was found after the club's last email, else
+    awaiting reply. Uses our clock: the date in an email is the sender's and can be wrong. Never touches the user-set status (FR-STS-03). Caller holds the transaction."""
     conn.execute(
         "UPDATE outreach_project SET thread_state = CASE WHEN EXISTS ("
         "SELECT 1 FROM reply r JOIN project_thread t ON t.project_id = r.project_id "
         "AND t.thread_id = r.thread_id AND t.unlinked = 0 WHERE r.project_id = ? "
-        "AND r.kind = 'reply' AND r.received_at >= outreach_project.last_email_at) "
+        "AND r.kind = 'reply' AND r.found_at >= outreach_project.last_email_at) "
         "THEN 'replied' ELSE 'awaiting_reply' END, updated_at = ? "
         "WHERE id = ? AND thread_state != 'none'",
         (project_id, now_utc(), project_id),
@@ -522,22 +523,13 @@ def record_reply(
     subject: str,
     body: str,
     received_at: str,
-    answers: Iterable[str] = (),
 ) -> bool:
     """Save a message found by the check, once. False if it was saved before.
 
     A reply links its thread (FR-GML-07), counts for follow-up threads (FR-GML-08) and
-    updates the thread state. `answers`: the message IDs it answers; a reply to the club's
-    last email is never dated before it, even if the sender's clock is slow.
+    updates the thread state.
     """
     with conn:
-        last = conn.execute(
-            "SELECT mail_message_id, sent_at FROM email WHERE project_id = ? AND status = 'sent' "
-            "ORDER BY sent_at DESC, id DESC LIMIT 1",
-            (project_id,),
-        ).fetchone()
-        if last is not None and last["mail_message_id"] in set(answers):
-            received_at = max(received_at, last["sent_at"])
         number = 0
         if kind == "reply":
             number = 1 + conn.execute(
@@ -548,10 +540,11 @@ def record_reply(
             ).fetchone()[0]
         cur = conn.execute(
             "INSERT INTO reply (project_id, message_id, thread_id, kind, same_thread, number, "
-            "sender, subject, body, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "sender, subject, body, received_at, found_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(message_id) DO NOTHING",
             (project_id, message_id, thread_id, kind, int(same_thread), number, sender, subject,
-             body, received_at),
+             body, received_at, now_utc()),
         )
         if cur.rowcount == 0:
             return False
@@ -597,6 +590,27 @@ def unsent_notices(conn: sqlite3.Connection) -> list[Reply]:
 def mark_notified(conn: sqlite3.Connection, reply_id: int) -> None:
     with conn:
         conn.execute("UPDATE reply SET notified_at = ? WHERE id = ?", (now_utc(), reply_id))
+
+
+def replied_since(conn: sqlite3.Connection, project_id: int, when: str) -> bool:
+    return any(r.found_at >= when for r in list_replies(conn, project_id))
+
+
+def mark_reminder_failed(conn: sqlite3.Connection, project_id: int) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO reminder_failure (project_id, failed_at) VALUES (?, ?) "
+            "ON CONFLICT(project_id) DO UPDATE SET failed_at = excluded.failed_at",
+            (project_id, now_utc()),
+        )
+
+
+def reminder_failed_since(conn: sqlite3.Connection, project_id: int, when: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM reminder_failure WHERE project_id = ? AND failed_at > ?",
+        (project_id, when),
+    ).fetchone()
+    return row is not None
 
 
 def reminder_shown(conn: sqlite3.Connection, email_id: int) -> bool:

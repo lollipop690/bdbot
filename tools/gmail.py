@@ -54,7 +54,12 @@ FIND_SENT_WAIT = 1.0  # seconds between tries
 _LIST_LINE = re.compile(rb'^\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)$')
 _THRID = re.compile(rb"X-GM-THRID (\d+)")
 _UID = re.compile(rb"\bUID (\d+)")
-_HIDDEN_HTML = re.compile(r"<(style|script|head)\b.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_HIDDEN_START = re.compile(r"<(style|script|head)\b", re.IGNORECASE)
+_HIDDEN_END = {
+    tag: re.compile(rf"</{tag}\s*>", re.IGNORECASE) for tag in ("style", "script", "head")
+}
+MAX_HTML = 200_000  # characters of an HTML body that are read
+FETCH_AT_ONCE = 100  # messages per command: Gmail limits the length of a command
 _HTML_BREAK = re.compile(r"<br\s*/?>|</(?:p|div|tr|li|h[1-6])\s*>", re.IGNORECASE)
 _IMAP_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -251,7 +256,7 @@ class GmailBackend:
             day = _imap_date(since.astimezone(UTC) - timedelta(days=1))
             for who in sorted(exact) + [f"@{d}" for d in sorted(domains)]:
                 uids.update(self._search(imap, "SINCE", day, "FROM", _quote(who)))
-            uids -= self._already_known(imap, uids, watch.known_ids)
+            uids -= self._already_known(imap, uids, watch.known_ids, ignore - threads)
             messages = self._fetch(imap, sorted(uids, key=int))
         finally:
             _close_imap(imap)
@@ -319,23 +324,19 @@ class GmailBackend:
         return data[0].split()
 
     def _already_known(
-        self, imap: imaplib.IMAP4, uids: set[bytes], known: frozenset[str]
+        self, imap: imaplib.IMAP4, uids: set[bytes], known: frozenset[str], ignore: set[str]
     ) -> set[bytes]:
-        """The messages we do not need to download: saved before, or sent by the club.
+        """The messages we do not need to download: saved before, sent by the club,
+        or in an ignored thread.
 
         Reads only two header lines each, so a check every 15 minutes stays small even
         with large emails in the thread.
         """
-        if not uids:
-            return set()
-        typ, data = _call(
-            imap.uid,
-            "FETCH",
-            b",".join(sorted(uids, key=int)).decode(),
-            "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])",
+        data = self._fetch_parts(
+            imap,
+            sorted(uids, key=int),
+            "(UID X-GM-THRID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])",
         )
-        if typ != "OK":
-            raise MailUnavailable("Gmail did not return the messages")
         skip = set()
         for i, part in enumerate(data):
             if not isinstance(part, tuple) or len(part) < 2:
@@ -346,16 +347,24 @@ class GmailBackend:
             uid = _UID.search(meta)
             head = email.message_from_bytes(part[1], policy=email.policy.default)
             ours = parseaddr(head["From"] or "")[1].lower() == self.address
-            if uid and (ours or (head["Message-ID"] or "").strip() in known):
+            thread = _THRID.search(meta)
+            ignored = thread is not None and thread.group(1).decode() in ignore
+            if uid and (ours or ignored or (head["Message-ID"] or "").strip() in known):
                 skip.add(uid.group(1))
         return skip
 
+    def _fetch_parts(self, imap: imaplib.IMAP4, uids: list[bytes], what: str) -> list:
+        out: list = []
+        for i in range(0, len(uids), FETCH_AT_ONCE):
+            some = b",".join(uids[i : i + FETCH_AT_ONCE]).decode()
+            typ, data = _call(imap.uid, "FETCH", some, what)
+            if typ != "OK":
+                raise MailUnavailable("Gmail did not return the messages")
+            out += data
+        return out
+
     def _fetch(self, imap: imaplib.IMAP4, uids: list[bytes]) -> list[MailMessage]:
-        if not uids:
-            return []
-        typ, data = _call(imap.uid, "FETCH", b",".join(uids).decode(), "(UID X-GM-THRID BODY.PEEK[])")
-        if typ != "OK":
-            raise MailUnavailable("Gmail did not return the messages")
+        data = self._fetch_parts(imap, uids, "(UID X-GM-THRID BODY.PEEK[])")
         messages = []
         for i, part in enumerate(data):
             if not isinstance(part, tuple) or len(part) < 2:
@@ -374,6 +383,24 @@ class GmailBackend:
         return messages
 
 
+def _html_body(html: str) -> str:
+    """The visible text. One pass over the text: a broken or hostile email must not hang
+    the bot, so no search is repeated for a block that is never closed."""
+    kept, pos, never_closed = [], 0, set()
+    for start in _HIDDEN_START.finditer(html):
+        tag = start.group(1).lower()
+        if start.start() < pos or tag in never_closed:
+            continue
+        end = _HIDDEN_END[tag].search(html, start.end())
+        if end is None:
+            never_closed.add(tag)
+            continue
+        kept.append(html[pos : start.start()])
+        pos = end.end()
+    kept.append(html[pos:])
+    return html_to_text(_HTML_BREAK.sub("\n", "".join(kept)))
+
+
 def _parse(raw: bytes, thread_id: str) -> MailMessage:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     try:
@@ -386,7 +413,7 @@ def _parse(raw: bytes, thread_id: str) -> MailMessage:
     try:
         body = body_part.get_content() if body_part is not None else ""
         if body_part is not None and body_part.get_content_type() == "text/html":
-            body = html_to_text(_HTML_BREAK.sub("\n", _HIDDEN_HTML.sub("", body)))
+            body = _html_body(body[:MAX_HTML])
     except (LookupError, ValueError):
         body = ""
     refs = (msg["References"] or "").split()

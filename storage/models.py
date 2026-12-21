@@ -145,7 +145,8 @@ class Reply:
     sender: str
     subject: str
     body: str
-    received_at: str
+    received_at: str  # the sender's clock
+    found_at: str  # our clock
     notified_at: str | None
 
     @classmethod

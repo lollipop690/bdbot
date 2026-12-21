@@ -105,6 +105,8 @@ async def test_ai_error_is_shown_and_tried_next_day__NFR_INT_02(
     monkeypatch.setattr(bot.agents, "write_reminder", broken, raising=False)
     [m] = await jobs.remind()
     assert "the AI service is busy" in m.text and "Send follow-up" in m.buttons
+    assert await jobs.remind() == []  # a restart does not call the AI or message again
+    clock.tick(timedelta(days=1))
     monkeypatch.setattr(bot.agents, "write_reminder", real, raising=False)
     [m] = await jobs.remind()
     assert "reminder 1 of 2" in m.text
@@ -146,3 +148,16 @@ def test_schedule__FR_TRK_01__FR_FUP_01(cfg):
     when = queue.run_daily.call_args.kwargs["time"]
     assert (when.hour, when.utcoffset()) == (9, timedelta(hours=8))
     queue.run_once.assert_called_once()
+
+
+async def test_old_reminder_is_not_sent_after_a_reply__FR_FUP_01(jobs, bot, mail, clock):
+    await bot.to_sent()
+    clock.tick(timedelta(days=8))
+    [reminder] = await jobs.remind()
+    clock.tick(timedelta(hours=1))
+    mail.receive()
+    await jobs.check()
+    await jobs.press(reminder, "Approve & Send")
+    assert "they replied" in bot.text and len(mail.sent) == 1
+    await bot.press("Answer their query")
+    assert "Approve & Send" in bot.labels()

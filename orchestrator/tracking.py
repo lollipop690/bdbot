@@ -8,6 +8,7 @@ scheduler/reply_check.py runs this and sends the notices.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import sqlite3
 from collections.abc import Callable
@@ -22,7 +23,14 @@ from orchestrator.screens import Btn, Screen, btn, screen
 from orchestrator.stages import Stage
 from storage.models import Project, Reply
 from tools import data
-from tools.mail import FoundReply, MailBackend, MailError, MailUnavailable, ReplyWatch
+from tools.mail import (
+    FoundReply,
+    MailBackend,
+    MailError,
+    MailMessage,
+    MailUnavailable,
+    ReplyWatch,
+)
 from tools.reply_text import new_text, summary
 
 log = logging.getLogger(__name__)
@@ -62,6 +70,13 @@ def _watch(conn: sqlite3.Connection, project: Project, threads: list[str]) -> Re
     )
 
 
+def _made_id(m: MailMessage) -> str:
+    """A few programs send no Message-ID. Made only from the message itself, never from the
+    time of the check, so the same message is reported once."""
+    parts = [m.thread_id, m.sender, m.subject, str(m.date), m.body]
+    return f"<no-id.{hashlib.sha256(chr(0).join(parts).encode(errors='replace')).hexdigest()}>"
+
+
 def _save(conn: sqlite3.Connection, project: Project, found: FoundReply) -> bool:
     m = found.message
     now = datetime.now(UTC)
@@ -71,8 +86,7 @@ def _save(conn: sqlite3.Connection, project: Project, found: FoundReply) -> bool
     return data.record_reply(
         conn,
         project.id,
-        # A few programs send no Message-ID: make a stable one, so it is reported once.
-        message_id=m.message_id or f"<no-id.{m.thread_id}.{when}.{m.sender}>",
+        message_id=m.message_id or _made_id(m),
         thread_id=m.thread_id,
         kind="bounce" if bounce else "reply",
         same_thread=found.same_thread,
@@ -80,7 +94,6 @@ def _save(conn: sqlite3.Connection, project: Project, found: FoundReply) -> bool
         subject=" ".join(m.subject.split()),
         body=m.body[:MAX_BODY],
         received_at=when,
-        answers=[x for x in [m.in_reply_to, *m.references] if x],
     )
 
 

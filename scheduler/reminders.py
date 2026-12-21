@@ -61,6 +61,7 @@ async def reminder_job(context: ContextTypes.DEFAULT_TYPE) -> None:
                 scr, email_id = await reminders.reminder_screen(_ctx(context, project), project)
             except AgentError as err:  # NFR-INT-02
                 log.warning("reminder draft failed for project %s: %s", project.id, err)
+                data.mark_reminder_failed(conn, project.id)
                 scr = reminders.failed_screen(project, err.message)
             try:
                 await send_screens(context, owner_chat(context.bot_data["cfg"], project), [scr])

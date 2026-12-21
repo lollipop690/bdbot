@@ -185,7 +185,7 @@ class _FakeIMAP:
                     if m.uid in uids:
                         msg = email.message_from_bytes(m.raw, policy=email.policy.default)
                         head = f"Message-ID: {msg['Message-ID']}\r\nFrom: {msg['From']}\r\n\r\n"
-                        out += [(f"{m.uid} (UID {m.uid} BODY[HEADER]".encode(), head.encode()), b")"]
+                        out += [(f"{m.uid} (X-GM-THRID {m.thread_id} UID {m.uid} BODY[HEADER]".encode(), head.encode()), b")"]
                 return "OK", out
             self.box.downloaded += sorted(uids)
             assert "BODY.PEEK[]" in args[1], "must not mark mail as read"

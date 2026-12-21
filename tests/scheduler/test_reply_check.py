@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from telegram.error import NetworkError
+from freezegun import freeze_time
+from telegram.error import BadRequest, NetworkError
 
 from tests.orchestrator.conftest import OWNER_ID
 from tools import data
-from tools.mail import MailAuthError, MailError, MailUnavailable
+from tools.mail import FoundReply, MailAuthError, MailError, MailUnavailable
 
 
 async def test_reply_is_reported_once__FR_TRK_01__FR_TRK_02(jobs, bot, mail, agents):
@@ -178,20 +180,34 @@ async def test_thread_looked_up_later__FR_GML_06(jobs, bot, mail):
     assert data.list_threads(bot.conn, p.id) == ["T5"]
 
 
-async def test_reply_from_a_slow_clock_still_counts__FR_TRK_03(jobs, bot, mail):
+async def test_senders_clock_does_not_matter__FR_TRK_03(jobs, bot, mail):
     p = await bot.to_sent()
-    early = datetime.now(UTC) - timedelta(minutes=10)
-    ours = data.sent_emails(bot.conn, p.id)[-1].mail_message_id
-    mail.receive(date=early, answers=ours)
+    mail.receive(date=datetime.now(UTC) - timedelta(days=1))
     await jobs.check()
     assert bot.project(p.id).thread_state == "replied"
 
 
-async def test_reply_older_than_our_last_email_is_awaiting__FR_TRK_03(jobs, bot, mail):
-    p = await bot.to_sent()
-    mail.receive(date=datetime.now(UTC) - timedelta(minutes=10))
-    assert len(await jobs.check()) == 1
-    assert bot.project(p.id).thread_state == "awaiting_reply"
+@pytest.mark.parametrize("date", [None, datetime(2099, 1, 1, tzinfo=UTC)])
+async def test_message_without_id_is_reported_once(jobs, bot, mail, date):
+    await bot.to_sent()
+    with freeze_time(datetime.now(UTC), ignore=["asyncio"]) as clock:
+        mail.receive()
+        m = mail.inbox[0].message
+        mail.inbox[0] = FoundReply(replace(m, message_id="", date=date), same_thread=True)
+        assert len(await jobs.check()) == 1
+        clock.tick(timedelta(minutes=15))
+        assert await jobs.check() == []
+
+
+async def test_one_refused_notice_does_not_block_the_others(jobs, bot, mail):
+    await bot.to_sent()
+    mail.receive("One")
+    mail.receive("Two")
+    jobs.telegram.send_message.side_effect = [BadRequest("no"), None]
+    assert len(await jobs.check()) == 2
+    jobs.telegram.send_message.side_effect = None
+    [m] = await jobs.check()
+    assert "One" in m.text
 
 
 async def test_owner_who_left_the_allowlist_gets_nothing__FR_ACC_01(jobs, bot, mail):

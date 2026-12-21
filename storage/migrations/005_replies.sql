@@ -14,7 +14,8 @@ CREATE TABLE reply (
     sender      TEXT NOT NULL,
     subject     TEXT NOT NULL,
     body        TEXT NOT NULL,
-    received_at TEXT NOT NULL,
+    received_at TEXT NOT NULL,     -- the sender's clock
+    found_at    TEXT NOT NULL,     -- our clock; decides the thread state (FR-TRK-03)
     notified_at TEXT
 );
 CREATE INDEX idx_reply_project ON reply(project_id, received_at);
@@ -23,4 +24,11 @@ CREATE INDEX idx_reply_project ON reply(project_id, received_at);
 CREATE TABLE reminder_notice (
     email_id INTEGER PRIMARY KEY REFERENCES email(id),
     shown_at TEXT NOT NULL
+);
+
+-- The last time the AI could not write a due reminder: no new try, and no new message, for
+-- some hours, even if the bot restarts (NFR-COST-01).
+CREATE TABLE reminder_failure (
+    project_id INTEGER PRIMARY KEY REFERENCES outreach_project(id),
+    failed_at  TEXT NOT NULL
 );

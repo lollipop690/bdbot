@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from telegram.error import TelegramError
+from telegram.error import BadRequest, Forbidden, TelegramError
 from telegram.ext import ContextTypes
 
 from bot.handlers.account import send_reconnect_notice
@@ -40,6 +40,9 @@ async def send_notices(context: ContextTypes.DEFAULT_TYPE) -> None:
         scr = tracking.notice_screen(project, reply)
         try:
             await send_screens(context, owner_chat(cfg, project), [scr])
+        except (BadRequest, Forbidden) as err:  # only this one: the others must still go out
+            log.warning("reply notice %s refused: %s", reply.id, type(err).__name__)
+            continue
         except TelegramError as err:
             log.warning("reply notice not sent, trying again later: %s", type(err).__name__)
             return

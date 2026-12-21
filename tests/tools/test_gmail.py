@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import email
+import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 
 import pytest
 
 from tests.fakes.fake_gmail import FakeGmail
-from tools.gmail import GmailBackend
+from tools.gmail import MAX_HTML, GmailBackend, _html_body
 from tools.mail import (
     MailAuthError,
     MailError,
@@ -364,3 +366,32 @@ def test_find_thread_of_a_sent_email__FR_GML_06(box):
     first = b.send_email(first_email())
     assert b.find_thread(first.message_id) == first.thread_id
     assert b.find_thread("") is None
+
+
+def test_ignored_thread_is_not_downloaded__FR_GML_07(box):
+    b = backend(box)
+    first = b.send_email(first_email())
+    other = box.deliver("jane@acme.com", "Something else")
+    box.downloaded.clear()
+    watch = replace(_watch(first), ignore_threads=[str(other.thread_id)])
+    assert b.check_replies(watch) == [] and box.downloaded == []
+
+
+def test_many_messages_are_read_in_parts(box, monkeypatch):
+    monkeypatch.setattr("tools.gmail.FETCH_AT_ONCE", 2)
+    b = backend(box)
+    first = b.send_email(first_email())
+    for _ in range(5):
+        box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    assert len(b.check_replies(_watch(first))) == 5
+
+
+@pytest.mark.parametrize(
+    "html",
+    ["<style " * 50_000, "<head>" * 50_000 + "x" * 500_000, "<script></style>" * 50_000,
+     "<" * 300_000, "<!--" * 100_000, "<a " * 100_000, "</style " * 50_000, "<br " * 80_000],
+)
+def test_broken_html_does_not_hang(html):
+    started = time.perf_counter()
+    _html_body(html[:MAX_HTML])
+    assert time.perf_counter() - started < 3
