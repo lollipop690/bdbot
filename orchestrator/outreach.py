@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from orchestrator import filing
 from orchestrator import screens as s
 from orchestrator.context import Ctx
 from orchestrator.screens import Screen, btn, screen
@@ -265,7 +266,7 @@ def brief_text(project: Project, out: StageOutput) -> str:
 
 def brief_screen(project: Project, out: StageOutput) -> Screen:
     text = brief_text(project, out)
-    text += "\nThe PDF comes in a later build stage. Press Understand to go on."
+    text += "\nPress Understand to go on."
     return screen(
         text,
         [btn(s.UNDERSTAND, s.NEXT, project.id, Stage.BRIEF)],  # FR-BRF-03
@@ -290,7 +291,9 @@ async def enter_brief(ctx: Ctx, project: Project) -> list[Screen]:
             ctx.conn, project.id, "brief", {**brief, "_portfolios": project.portfolios}
         )
     project = move(ctx, project, Stage.BRIEF)
-    return [brief_screen(project, out)]
+    # FR-BRF-02: the PDF first, so the buttons stay on the last message.
+    pdf = await filing.file_screen(ctx, project, out, filing.BRIEF_PDF)
+    return [pdf, brief_screen(project, out)]
 
 
 async def on_next(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
@@ -695,13 +698,25 @@ def deck_text(project: Project, out: StageOutput) -> str:
     return "\n".join(lines)
 
 
-def deck_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
-    text = deck_text(project, out) + "\nThe .pptx file comes in a later build stage."
-    return screen(
-        _with_intro(intro, text),
+def deck_rows(project: Project) -> list[list]:
+    return [
         [btn(s.APPROVE, s.DECK, project.id, "ok"), btn(s.EDIT, s.DECK, project.id, "edit")],
+        [btn(s.DOWNLOAD_DECK, s.DECK, project.id, "pptx")],  # FR-PIT-03
+        [btn(s.NOTES_PDF, s.DECK, project.id, "notes")],  # FR-PIT-06
         [btn(s.CANCEL, s.CANCEL_ACT, project.id)],
-    )
+    ]
+
+
+def deck_screen(project: Project, out: StageOutput, intro: str = "") -> Screen:
+    return screen(_with_intro(intro, deck_text(project, out)), *deck_rows(project))
+
+
+async def deck_screens(
+    ctx: Ctx, project: Project, out: StageOutput, intro: str = ""
+) -> list[Screen]:
+    """The .pptx, then the deck text with the buttons (FR-PIT-01, FR-PIT-03)."""
+    pptx = await filing.file_screen(ctx, project, out, filing.DECK_PPTX)
+    return [pptx, deck_screen(project, out, intro)]
 
 
 async def enter_pitch(ctx: Ctx, project: Project, intro: str = "") -> list[Screen]:
@@ -728,7 +743,7 @@ async def enter_pitch(ctx: Ctx, project: Project, intro: str = "") -> list[Scree
     if project.stage == Stage.EMAIL:
         project = move(ctx, project, Stage.PITCH)
     ctx.open(project.id)
-    return [deck_screen(project, out, intro)]
+    return await deck_screens(ctx, project, out, intro)
 
 
 async def on_slides(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
@@ -745,12 +760,16 @@ async def on_deck(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     out = data.latest_output(ctx.conn, project.id, "deck")
     if out is None:
         return await enter_pitch(ctx, project)
+    if args and args[0] in ("pptx", "notes"):  # the buttons come back with the file
+        kind = filing.DECK_PPTX if args[0] == "pptx" else filing.NOTES_PDF
+        return [await filing.file_screen(ctx, project, out, kind, *deck_rows(project))]
     if args and args[0] == "ok":  # FR-PIT-04: saved; the project stays open for tracking
         project = move(ctx, project, Stage.DECK_READY)
         ctx.open(project.id)
         return [
             screen(
-                f"Deck version {out.version} saved. The project stays open for reply tracking.",
+                f"Deck version {out.version} saved. The project stays open for reply tracking. "
+                "Its files are under /start > Existing outreach project > Documents.",
                 [btn(s.MENU_LABEL, s.MENU, "start")],
             )
         ]
@@ -791,4 +810,4 @@ async def on_deck_edit_text(ctx: Ctx, project: Project, text: str) -> list[Scree
         },
     )
     ctx.open(project.id)
-    return [deck_screen(project, saved)]
+    return await deck_screens(ctx, project, saved)

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 SGT = timezone(timedelta(hours=8), "SGT")  # NFR-LOC-01: Singapore time, no daylight saving
 
@@ -61,6 +62,8 @@ OLDER_VERSIONS = "Older versions"
 BACK_TO_DOCUMENTS = "Back to documents"
 BACK_TO_PROJECT = "Back to project"
 OTHER_PROJECT = "Other project"
+DOWNLOAD_DECK = "Download deck (.pptx)"  # FR-PIT-03
+NOTES_PDF = "Meeting notes PDF"  # FR-PIT-06
 RECONNECT = "Reconnect"  # FR-GML-03, FR-GML-04
 DISCONNECT = "Disconnect"  # FR-GML-03
 
@@ -81,7 +84,7 @@ CONTACT = "ct"  # <pid> <contact id> to|cc
 SEND = "send"  # <pid> <email id>
 REFINE_EMAIL = "ref"  # <pid> <email id>
 SLIDES = "slides"  # <pid> now|later
-DECK = "deck"  # <pid> ok|edit
+DECK = "deck"  # <pid> ok|edit|pptx|notes
 BACK_ACT = "back"  # <pid>
 BACK_TO = "bk"  # <pid> <stage>
 CANCEL_ACT = "cancel"  # <pid>
@@ -113,15 +116,22 @@ def btn(label: str, action: str, *args: str | int) -> Btn:
 
 @dataclass(frozen=True)
 class Screen:
-    """One message. edit=True: replace the pressed message instead of sending a new one."""
+    """One message. edit=True: replace the pressed message instead of sending a new one.
+    document: a file to send, with the text as its caption."""
 
     text: str
     buttons: tuple[tuple[Btn, ...], ...] = ()
     edit: bool = False
+    document: Path | None = None
 
 
-def screen(text: str, *rows: list[Btn] | tuple[Btn, ...], edit: bool = False) -> Screen:
-    return Screen(text, tuple(tuple(r) for r in rows if r), edit)
+def screen(
+    text: str,
+    *rows: list[Btn] | tuple[Btn, ...],
+    edit: bool = False,
+    document: Path | None = None,
+) -> Screen:
+    return Screen(text, tuple(tuple(r) for r in rows if r), edit, document)
 
 
 # --- Common texts ---
@@ -165,6 +175,11 @@ def when(iso: str | None) -> str:
         return datetime.fromisoformat(iso).astimezone(SGT).strftime("%d %b %Y, %H:%M")
     except ValueError:
         return iso
+
+
+def day(iso: str) -> str:
+    """UTC ISO time as a Singapore date, DD MMM YYYY (NFR-LOC-01)."""
+    return when(iso).split(",")[0]
 
 
 def short(text: str, limit: int = 40) -> str:

@@ -24,8 +24,11 @@ async def test_lists_everything_saved__FR_MENU_07(bot):
         "Company profile",
         "Portfolio ranking",
         "Brief",
+        "Brief PDF",
         "Outreach email",
         "Pitch deck, agenda and talking points",
+        "Pitch deck (.pptx)",
+        "Meeting notes PDF",
         "Back to project",
     ]
 

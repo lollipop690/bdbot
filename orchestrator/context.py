@@ -5,8 +5,10 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
+import config
 from config import Config
 from storage.models import ChatState
 from tools import data
@@ -25,6 +27,7 @@ class Ctx:
     say: Callable[[str], Awaitable[None]]  # a quick message before a slow step (NFR-PERF-01)
     state: ChatState | None = None
     pending: dict = field(default_factory=dict)
+    data_dir: Path = field(default_factory=lambda: config.DATA_DIR)  # briefs/, decks/ (TR-15)
 
     def load_state(self) -> None:
         self.state = data.get_chat_state(self.conn, self.chat_id)

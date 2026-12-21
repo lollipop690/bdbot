@@ -6,7 +6,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from telegram import CallbackQuery, Update
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes
 
 from agents.samples import SampleAgents
@@ -18,6 +18,8 @@ from tools.mail import get_backend
 log = logging.getLogger(__name__)
 
 MAX_MESSAGE = 4000  # Telegram allows 4096 characters per message
+MAX_CAPTION = 1000  # and 1024 under a file
+UPLOAD_SECONDS = 120  # a deck is about 16 MB (the template's fonts and pictures)
 
 __all__ = ["NEXT_STEP", "make_ctx", "not_ready", "send_screens", "split_messages"]
 
@@ -85,6 +87,29 @@ def split_messages(lines: list[str], limit: int = MAX_MESSAGE) -> list[str]:
     return messages
 
 
+async def send_file(context: ContextTypes.DEFAULT_TYPE, chat_id: int, scr: Screen) -> None:
+    """Send the screen's file. If Telegram does not take it, say so: it is still saved."""
+    try:
+        with scr.document.open("rb") as f:
+            await context.bot.send_document(
+                chat_id=chat_id,
+                document=f,
+                filename=scr.document.name,
+                caption=scr.text[:MAX_CAPTION],
+                reply_markup=markup(scr),
+                read_timeout=UPLOAD_SECONDS,
+                write_timeout=UPLOAD_SECONDS,
+            )
+    except (TelegramError, OSError) as err:
+        log.warning("could not send %s: %s", scr.document.name, type(err).__name__)
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=f"{scr.document.name} is saved, but it could not be sent in Telegram. To try "
+            "again: /start > Existing outreach project > Documents.",
+            reply_markup=markup(scr),
+        )
+
+
 async def send_screens(
     context: ContextTypes.DEFAULT_TYPE,
     chat_id: int,
@@ -95,6 +120,9 @@ async def send_screens(
     long text is split, with the buttons on the last part."""
     for i, scr in enumerate(screens):
         keyboard = markup(scr)
+        if scr.document is not None:
+            await send_file(context, chat_id, scr)
+            continue
         if scr.edit and query is not None and i == 0 and len(scr.text) <= MAX_MESSAGE:
             try:
                 await query.edit_message_text(scr.text, reply_markup=keyboard)

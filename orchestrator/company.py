@@ -7,6 +7,7 @@ deletes the old company's later outputs: tools.data.set_company).
 
 from __future__ import annotations
 
+from orchestrator import filing
 from orchestrator import screens as s
 from orchestrator.context import Ctx
 from orchestrator.screens import Screen, btn, screen
@@ -239,4 +240,7 @@ async def link_company(
         notes.append(f"Marked as a duplicate, linked to {linked}.")
     if changed:
         notes.append(f"New company: the saved work for {old} was deleted.")
+        warning = await filing.delete_files(ctx, project.id)  # FR-NAV-03
+        if warning:
+            notes.append(warning)
     return await outreach.enter_research(ctx, project, "\n".join(notes))
