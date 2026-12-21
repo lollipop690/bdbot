@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from agents.base import AgentError
-from orchestrator import company, documents, outreach, projects, sending
+from orchestrator import company, documents, outreach, projects, sending, tracking
 from orchestrator import screens as s
 from orchestrator.context import Ctx
 from orchestrator.screens import Screen, btn, screen
@@ -64,6 +64,9 @@ BUTTONS: dict[str, tuple[Step, frozenset[str]]] = {
     s.OPEN: (projects.on_open, ALL),
     s.FOLLOW_UP: (sending.on_follow_up, NOT_CANCELLED),
     s.FOLLOW_UP_KIND: (sending.on_follow_up_kind, NOT_CANCELLED),
+    s.REPLY_VIEW: (tracking.on_view, ALL),  # FR-TRK-02, FR-TRK-04
+    s.REPLY_ANSWER: (sending.on_answer_reply, NOT_CANCELLED),
+    s.REPLY_UNLINK: (tracking.on_not_related, ALL),  # FR-GML-07
     s.DISCARD_ACT: (sending.on_discard, NOT_CANCELLED),
     s.REDRAFT_ACT: (sending.on_redraft, NOT_CANCELLED),
     s.STATUS_PICK: (projects.on_status_pick, ALL),

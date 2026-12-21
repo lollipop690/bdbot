@@ -26,6 +26,7 @@ from tools.mail import (
     RecipientNotAllowed,
     reply_subject,
 )
+from tools.reply_text import new_text
 
 log = logging.getLogger(__name__)
 
@@ -52,8 +53,6 @@ SENT_NOT_SAVED = (
     "The email was sent, but the bot could not save that it was sent. "
     "Do not press Approve & Send again. Check Sent Mail in Gmail and the bot log."
 )
-# Stage 8 builds the 15-minute reply check; until then nothing reads replies.
-TRACKING_NOTE = "Replies are not checked yet: the reply check comes in a later build stage."
 NO_SIGNOFF = (
     "Your sign-off file was not found, so the email went as plain text without it. "
     "Put email_signoff.html and its images in templates/email signoffs/ for the next email."
@@ -69,6 +68,17 @@ ASK_REASON = "Type what you are thanking them for, e.g. for the meeting on Tuesd
 ASK_QUESTION = "Paste their question (or the part of their reply to answer)."
 DISCARDED = "Draft discarded. Re-draft or back to menu?"
 MAX_INPUT = 2000
+MAX_REPLY = 8000  # characters of one reply given to the Writer
+NO_REPLY = "There is no reply to answer yet."
+REPLY_WITHOUT_TEXT = (
+    "Their latest reply has no text I can read. Open it in Gmail, then paste their question here."
+)
+
+
+def tracking_note(seconds: int) -> str:
+    """FR-EML-07: reply tracking starts when the email is sent."""
+    every = f"{seconds // 60} minutes" if seconds >= 120 else f"{seconds} seconds"
+    return f"Reply tracking is on: I check every {every} and message you when they reply."
 
 
 def _recipients_line(to: list[str], cc: list[str]) -> str:
@@ -93,7 +103,12 @@ def followup_screen(project: Project, draft: Email, intro: str = "") -> Screen:
         [btn(s.APPROVE_SEND, s.SEND, project.id, draft.id)],
         [
             btn(s.REFINE, s.REFINE_EMAIL, project.id, draft.id),
-            btn(s.DISCARD, s.DISCARD_ACT, project.id, draft.id),
+            btn(
+                s.SKIP if draft.based_on.get("auto") else s.DISCARD,
+                s.DISCARD_ACT,
+                project.id,
+                draft.id,
+            ),
         ],
     )
 
@@ -126,28 +141,55 @@ async def on_follow_up_kind(ctx: Ctx, project: Project, args: list[str]) -> list
         return [screen(ASK_REASON)]
     if kind == "answer":
         ctx.await_text(project.id, "question")
-        return [screen(ASK_QUESTION)]
+        rows = []
+        if data.list_replies(ctx.conn, project.id):  # FR-FUP-05: their reply, or pasted
+            rows.append([btn(s.ANSWER_LATEST, s.REPLY_ANSWER, project.id)])
+        return [screen(ASK_QUESTION, *rows)]
     return [screen(s.STALE)]
 
 
 def _thread_subject(ctx: Ctx, project: Project, kind: str) -> str:
     """The subject of the thread the follow-up goes into, as a reply ("Re: ...")."""
     thread = data.followup_thread(ctx.conn, project.id, kind)
+    theirs = [r for r in data.list_replies(ctx.conn, project.id) if r.thread_id == thread]
+    if kind != "reminder" and theirs and theirs[-1].subject:
+        return reply_subject(theirs[-1].subject)
     sent = data.sent_emails(ctx.conn, project.id)
     in_thread = [e for e in sent if e.conversation_id == thread] if thread else []
     first = (in_thread or sent or [None])[0]
     return reply_subject(first.subject) if first else "Re: MLDA @ NTU"
 
 
-async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> list[Screen]:
-    """A new follow-up draft from the same input each time (FR-FUP-06 Re-draft)."""
-    if len(given) > MAX_INPUT:
-        return [screen(f"That is too long ({MAX_INPUT} characters at most).")]
-    company = project.company or ""
-    thread = [
-        {"kind": e.kind, "subject": e.subject, "body": e.body, "sent_at": e.sent_at}
+def conversation(ctx: Ctx, project: Project) -> list[dict]:
+    """The whole conversation for the Writer, oldest first (FR-FUP-05): the club's emails
+    and the company's replies, without quoted copies of earlier emails."""
+    ours = [
+        {"kind": e.kind, "from": "club", "subject": e.subject, "body": e.body,
+         "sent_at": e.sent_at}
         for e in data.sent_emails(ctx.conn, project.id)
     ]
+    theirs = [
+        {"kind": "reply", "from": "company", "subject": r.subject,
+         "body": new_text(r.body)[:MAX_REPLY], "sent_at": r.received_at}
+        for r in data.list_replies(ctx.conn, project.id)
+    ]
+    return sorted([*ours, *theirs], key=lambda m: m["sent_at"])
+
+
+async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> list[Screen]:
+    """A new follow-up draft from the same input each time (FR-FUP-06 Re-draft)."""
+    draft = await draft_followup(ctx, project, kind, given)
+    ctx.open(project.id)
+    return [show_draft(ctx, project, draft)]
+
+
+async def draft_followup(
+    ctx: Ctx, project: Project, kind: str, given: str, auto: bool = False
+) -> Email:
+    """Write and save a follow-up draft. auto: made by the daily reminder job, which must
+    not change the project the user has open."""
+    company = project.company or ""
+    thread = conversation(ctx, project)
     if kind == "reminder":
         outreach = next(
             (e for e in data.sent_emails(ctx.conn, project.id) if e.kind == "outreach"), None
@@ -164,19 +206,32 @@ async def make_followup(ctx: Ctx, project: Project, kind: str, given: str) -> li
         made = await ctx.agents.write_thank_you(project.id, company, given, thread)
     else:
         made = await ctx.agents.write_answer(project.id, company, given, thread)
-    draft = data.create_email(
+    return data.create_email(
         ctx.conn,
         project.id,
         kind,
         _thread_subject(ctx, project, kind),
         made["body"],
-        {"input": given},
+        {"input": given, "auto": True} if auto else {"input": given},
     )
-    ctx.open(project.id)
-    return [show_draft(ctx, project, draft)]
+
+
+async def on_answer_reply(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
+    """Answer their query: a draft from the company's latest reply (FR-FUP-05), which goes
+    into that reply's thread (FR-GML-08)."""
+    replies = data.list_replies(ctx.conn, project.id)
+    if not replies:
+        return [screen(NO_REPLY)]
+    question = new_text(replies[-1].body)[:MAX_REPLY]
+    if not question:
+        ctx.await_text(project.id, "question")
+        return [screen(REPLY_WITHOUT_TEXT)]
+    return await make_followup(ctx, project, "answer", question)
 
 
 async def on_followup_text(ctx: Ctx, project: Project, text: str, kind: str) -> list[Screen]:
+    if len(text) > MAX_INPUT:
+        return [screen(f"That is too long ({MAX_INPUT} characters at most). Type it shorter.")]
     return await make_followup(ctx, project, kind, text)
 
 
@@ -332,7 +387,7 @@ async def on_send(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
         lines.append(f"Gmail would not deliver to: {', '.join(sent.refused)}.")
     if message.signoff is None:
         lines.append(NO_SIGNOFF)
-    lines.append(TRACKING_NOTE)
+    lines.append(tracking_note(ctx.cfg.reply_check_seconds))
     if outreach:
         lines.append("\nDraft slides now?")
         return [

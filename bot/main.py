@@ -34,6 +34,7 @@ from config import DATA_DIR, Config, ConfigError, load_config
 from log_setup import setup_logging
 from orchestrator.ai import make_agents
 from orchestrator.flow import open_database
+from scheduler.jobs import add_jobs
 
 log = logging.getLogger("bdbot")
 
@@ -95,6 +96,7 @@ def build_app(cfg: Config, db: sqlite3.Connection) -> Application:
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
 
     app.add_error_handler(on_error)  # NFR-USE-02
+    add_jobs(app.job_queue, cfg)  # FR-TRK-01, FR-FUP-01
     return app
 
 
