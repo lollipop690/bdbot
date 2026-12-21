@@ -2,6 +2,16 @@ import os
 
 import pytest
 
+import config
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path, monkeypatch):
+    """Files made by a test go to its own folder, never to the real data/."""
+    folder = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_DIR", folder)
+    return folder
+
 
 def pytest_collection_modifyitems(config, items):
     """Skip @pytest.mark.live tests unless BDBOT_LIVE=1 (Keane runs those)."""
