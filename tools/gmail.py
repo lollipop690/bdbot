@@ -41,7 +41,7 @@ from tools.mail import (
     is_from_company,
     watch_rules,
 )
-from tools.signoff import full_html, full_text
+from tools.signoff import full_html, full_text, html_to_text
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +53,9 @@ FIND_SENT_WAIT = 1.0  # seconds between tries
 
 _LIST_LINE = re.compile(rb'^\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)$')
 _THRID = re.compile(rb"X-GM-THRID (\d+)")
+_UID = re.compile(rb"\bUID (\d+)")
+_HIDDEN_HTML = re.compile(r"<(style|script|head)\b.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_HTML_BREAK = re.compile(r"<br\s*/?>|</(?:p|div|tr|li|h[1-6])\s*>", re.IGNORECASE)
 _IMAP_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -218,7 +221,7 @@ class GmailBackend:
     def _safe_find_thread(self, message_id: str) -> str | None:
         """Thread of a sent email. Never raises: the email is already sent."""
         try:
-            return self._find_thread(message_id)
+            return self.find_thread(message_id)
         except Exception:
             log.warning("email sent, but its thread ID could not be read yet", exc_info=True)
             return None
@@ -248,14 +251,15 @@ class GmailBackend:
             day = _imap_date(since.astimezone(UTC) - timedelta(days=1))
             for who in sorted(exact) + [f"@{d}" for d in sorted(domains)]:
                 uids.update(self._search(imap, "SINCE", day, "FROM", _quote(who)))
+            uids -= self._already_known(imap, uids, watch.known_ids)
             messages = self._fetch(imap, sorted(uids, key=int))
         finally:
             _close_imap(imap)
 
         found: list[FoundReply] = []
         for m in messages:
-            if m.sender == self.address:
-                continue  # the club's own emails
+            if m.sender == self.address or m.message_id in watch.known_ids:
+                continue  # the club's own emails, or saved before
             if m.thread_id in threads:
                 found.append(FoundReply(m, same_thread=True))
             elif m.thread_id in ignore:
@@ -289,7 +293,10 @@ class GmailBackend:
                 )
         return msg
 
-    def _find_thread(self, message_id: str) -> str | None:
+    def find_thread(self, message_id: str) -> str | None:
+        """Gmail's thread ID of a sent email, or None if Gmail has not filed it."""
+        if not message_id:
+            return None
         imap = self._imap()
         try:
             query = _quote(f"rfc822msgid:{_bare_id(message_id)}")
@@ -310,6 +317,38 @@ class GmailBackend:
         if typ != "OK" or not data or not data[0]:
             return []
         return data[0].split()
+
+    def _already_known(
+        self, imap: imaplib.IMAP4, uids: set[bytes], known: frozenset[str]
+    ) -> set[bytes]:
+        """The messages we do not need to download: saved before, or sent by the club.
+
+        Reads only two header lines each, so a check every 15 minutes stays small even
+        with large emails in the thread.
+        """
+        if not uids:
+            return set()
+        typ, data = _call(
+            imap.uid,
+            "FETCH",
+            b",".join(sorted(uids, key=int)).decode(),
+            "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])",
+        )
+        if typ != "OK":
+            raise MailUnavailable("Gmail did not return the messages")
+        skip = set()
+        for i, part in enumerate(data):
+            if not isinstance(part, tuple) or len(part) < 2:
+                continue
+            meta = part[0]
+            if i + 1 < len(data) and isinstance(data[i + 1], bytes):
+                meta += data[i + 1]
+            uid = _UID.search(meta)
+            head = email.message_from_bytes(part[1], policy=email.policy.default)
+            ours = parseaddr(head["From"] or "")[1].lower() == self.address
+            if uid and (ours or (head["Message-ID"] or "").strip() in known):
+                skip.add(uid.group(1))
+        return skip
 
     def _fetch(self, imap: imaplib.IMAP4, uids: list[bytes]) -> list[MailMessage]:
         if not uids:
@@ -343,9 +382,11 @@ def _parse(raw: bytes, thread_id: str) -> MailMessage:
             date = date.replace(tzinfo=UTC)
     except (TypeError, ValueError):
         date = None
-    body_part = msg.get_body(preferencelist=("plain",))
+    body_part = msg.get_body(preferencelist=("plain", "html"))
     try:
         body = body_part.get_content() if body_part is not None else ""
+        if body_part is not None and body_part.get_content_type() == "text/html":
+            body = html_to_text(_HTML_BREAK.sub("\n", _HIDDEN_HTML.sub("", body)))
     except (LookupError, ValueError):
         body = ""
     refs = (msg["References"] or "").split()
