@@ -190,21 +190,21 @@ Build the full flow first with fixed sample outputs, like the MVP, so you can te
 
 Replace the sample outputs one agent at a time. The production agent skills in `runtime/` are written by you, separately from the coding setup. The coding agent writes only the code that runs them, checks their output, saves it and logs tokens.
 
-- [ ] [You] Fill the `[placeholder]` club details in `runtime/CLAUDE.md` and review the six skills, `agents.json` and `schemas/` in `runtime/`.
-- [ ] [Agent] Write `agents/base.py`: shared runner that reads `runtime/agents.json`, loads only `runtime/`, checks output against `runtime/schemas/`, logs usage, and can be faked in tests.
+- [x] [You] Fill the `[placeholder]` club details in `runtime/CLAUDE.md` and review the six skills, `agents.json` and `schemas/` in `runtime/`.
+- [x] [Agent] Write `agents/base.py`: shared runner that reads `runtime/agents.json`, loads only `runtime/`, checks output against `runtime/schemas/`, logs usage, and can be faked in tests.
 
-- [ ] [Agent] Prospector: 5-10 companies with reasons, using WebSearch (FR-FIND-01, TR-05).
-- [ ] [Agent] Researcher: company profile with six fields and a source note (FR-RES-01, 02).
-- [ ] [Agent] Matcher: score the 4 portfolios, pre-select the top one, allow several, warn below 50%, answer "Why not X?" (FR-MAT-01 to 06).
-- [ ] [Agent] Writer: one-page brief (FR-BRF-01) and the outreach email, leading with the top portfolio (FR-EML-01, 02, 04).
-- [ ] [Agent] Contact Finder: publicly listed people with source and LinkedIn links; redirectable search; never guess emails (FR-CON-03 to 06).
-- [ ] [Agent] Deck Builder: deck outline, agenda and talking points; edit only named slides (FR-PIT-01, 02).
-- [ ] [Agent] Log model, tokens and duration for every call in `usage_log` (NFR-COST-01, NFR-MAINT-01).
-- [ ] [Agent] On an AI error, show it and keep the project at its stage (NFR-INT-02).
-- [ ] [Agent] Send emails as HTML with a plain-text copy; the code adds the sign-off from `templates/email signoffs/` (FR-GML-09). Before this, change the sign-off block in `runtime/CLAUDE.md` so the Writer stops at "Best regards," ([You]).
-- [ ] [Agent] Model provider set in config; only `agents/` changes on a swap (NFR-MAINT-02).
-- [ ] [Agent] Add contact button: name, role, email, LinkedIn; set as To or CC (FR-CON-05).
-- [ ] [Review] Read each agent's output for one real company and update its skill in `runtime/`.
+- [x] [Agent] Prospector: 5-10 companies with reasons, using WebSearch (FR-FIND-01, TR-05).
+- [x] [Agent] Researcher: company profile with six fields and a source note (FR-RES-01, 02).
+- [x] [Agent] Matcher: score the 4 portfolios, pre-select the top one, allow several, warn below 50%, answer "Why not X?" (FR-MAT-01 to 06).
+- [x] [Agent] Writer: one-page brief (FR-BRF-01) and the outreach email, leading with the top portfolio (FR-EML-01, 02, 04).
+- [x] [Agent] Contact Finder: publicly listed people with source and LinkedIn links; redirectable search; never guess emails (FR-CON-03 to 06).
+- [x] [Agent] Deck Builder: deck outline, agenda and talking points; edit only named slides (FR-PIT-01, 02).
+- [x] [Agent] Log model, tokens and duration for every call in `usage_log` (NFR-COST-01, NFR-MAINT-01).
+- [x] [Agent] On an AI error, show it and keep the project at its stage (NFR-INT-02).
+- [x] [Agent] Send emails as HTML with a plain-text copy; the code adds the sign-off from `templates/email signoffs/` (FR-GML-09). Before this, change the sign-off block in `runtime/CLAUDE.md` so the Writer stops at "Best regards," ([You]).
+- [x] [Agent] Model provider set in config; only `agents/` changes on a swap (NFR-MAINT-02).
+- [x] [Agent] Add contact button: name, role, email, LinkedIn; set as To or CC (FR-CON-05).
+- [x] [Review] Read each agent's output for one real company and update its skill in `runtime/`.
 
 **Done when:** a real project runs from stage 1 to stage 6 with Claude outputs.
 

@@ -12,7 +12,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main and pushed. Reconnect notice is wired in Stages 5/8 |
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
-| 6 Agents (Claude) | Waiting for review | 2026-12-17 | All [Agent] items built on branch stage-6 (445 tests). Keane: fill runtime/CLAUDE.md placeholders, end the sign-off at "Best regards,", then the live [Review] run |
+| 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main, not pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
 | 7 Files | Not started | | |
 | 8 Sending, tracking and follow-ups | Not started | | |
 | 9 Knowledge base | Not started | | |
@@ -103,7 +103,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-MENU-03..05 | Covered | orchestrator/company.py, projects.py | tests/orchestrator/test_navigation.py, tests/bot/test_projects_flow.py | |
 | FR-MENU-07 | Covered (text documents) | orchestrator/documents.py, tools/data.py document_counts, list_emails, send_record | tests/orchestrator/test_documents.py | Added by Keane 2026-12-16; files join it in Stage 7 |
 | FR-STS-01..03, NFR-SEC-04 | Covered | orchestrator/projects.py, tools/data.py set_status, status_log (003) | tests/orchestrator/test_sending.py, tests/tools/test_flow_data.py | FR-STS-03 on reply arrival: Stage 8 |
-| FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Covered (real agents, not yet run live) | agents/researcher.py, matcher.py, writer.py, deck_builder.py; orchestrator/outreach.py | tests/agents/test_agents.py, tests/orchestrator/test_outreach.py | PDF and .pptx Stage 7. FR-MAT-06 changed to 2-4 sentences (Keane, 2026-12-17), matching the matcher skill; code trims to 4 |
+| FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Covered (real agents, run live) | agents/researcher.py, matcher.py, writer.py, deck_builder.py; orchestrator/outreach.py | tests/agents/test_agents.py, tests/orchestrator/test_outreach.py | PDF and .pptx Stage 7. FR-MAT-06 changed to 2-4 sentences (Keane, 2026-12-17), matching the matcher skill; code trims to 4 |
 | FR-FIND-01, 04 | Covered (real agent) | agents/prospector.py, orchestrator/company.py | tests/agents/test_agents.py, tests/orchestrator/test_company.py | |
 | TR-03, TR-04, TR-05 | Covered | agents/base.py (tools, model and skill from runtime/agents.json; runs in a copy of runtime/ only), agents/team.py | tests/agents/test_base.py | TR-02: the stage machine is Python (orchestrator/), not an SDK Orchestrator agent: wording to decide with Keane |
 | NFR-COST-01, NFR-MAINT-01 | Covered (logging) | agents/base.py _log_usage, orchestrator/ai.py, tools/data.py log_usage, migration 004 | tests/agents/test_base.py, tests/orchestrator/test_ai.py, tests/tools/test_logs.py | Per-project and per-month totals can be read from usage_log; no report screen (not required) |
@@ -167,3 +167,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 4 — Keane turned on 2-Step Verification, set the app password, and ran the live tests (send, check, reply across threads); all Stage 4 items ticked; stage-4 merged into main — next is Stage 5, in a fresh session.
 - 2026-12-16 — Stage 5 — stage moves, all workflow buttons with sample outputs, real Gmail send, follow-ups, Back/Cancel/Reopen, Existing, /update_status; 355 tests pass; code review and requirements check done, fixes applied — Keane clicks through every path in Telegram ([Review]).
 - 2026-12-16 — Stage 5 — Keane's click-through review passed; checklist ticked; stage-5 merged into main (710c6e2) — next is Stage 6 (agents), which needs Keane's runtime/ club details first.
+- 2026-12-21 — Stage 6 — Keane tested one company (GetGo Technologies) with the real agents and it works; 448 tests pass; checklist ticked; stage-6 merged into main — next is Stage 7 (files).
