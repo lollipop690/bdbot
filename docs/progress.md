@@ -14,7 +14,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
 | 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
-| 8 Sending, tracking and follow-ups | Not started | | |
+| 8 Sending, tracking and follow-ups | Waiting for Keane | 2026-12-21 | Built on stage-8. Live test: send, reply, see the Telegram notice |
 | 9 Knowledge base | Not started | | |
 | 10 End-to-end test | Not started | | |
 | 11 Raspberry Pi | Not started | | |
@@ -75,6 +75,11 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 7 — pitch deck .pptx from the club template, text outline fallback (FR-PIT-03) — e57bf3e, 232c62e
 - stage 7 — meeting notes PDF and its button (FR-PIT-06) — a4e5083, 232c62e
 - stage 7 — files under Documents (FR-MENU-07); old files deleted on a company change (FR-NAV-03) — 232c62e
+- stage 8 — recipients step, blocked send, send and log, sending-limit errors, follow-up menu: built in Stage 5, checked again — see stage 5
+- stage 8 — reply check every 15 minutes with notices (FR-TRK-01 to 05) — 07fba03, 491728c, 72c1765
+- stage 8 — daily reminder draft after 7 days, max 2 (FR-FUP-01, 02) — 491728c, 72c1765
+- stage 8 — reply labels, Not related, answer from the latest reply (FR-GML-07, 08, FR-FUP-05) — 07fba03, 491728c, 72c1765
+- stage 8 — tests with a fake mailbox and a short interval — 07fba03, 491728c, 72c1765
 
 ## Requirement coverage
 
@@ -123,6 +128,8 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-GML-06 | Mail layer covered | tools/gmail.py, tools/data.py add_thread, record_seen | tests/tools/test_gmail.py, tests/tools/test_threads.py | Saving the thread on send and the notice: Stage 5/8 |
 | FR-GML-07 | Mail layer covered | tools/mail.py watch_rules, tools/gmail.py check_replies, data.unlink_thread | tests/tools/test_gmail.py, tests/tools/test_threads.py | Notice and Not related button: Stage 8 |
 | FR-GML-08 | Storage covered | tools/data.py followup_thread | tests/tools/test_threads.py | Sending follow-ups: Stage 8 |
+| FR-TRK-01..05, FR-GML-04, 06, 07 (reply side), FR-STS-03 | Covered | orchestrator/tracking.py, scheduler/reply_check.py, scheduler/jobs.py, tools/gmail.py, tools/reply_text.py, reply table (005) | tests/scheduler/test_reply_check.py, test_real_queue.py, tests/tools/test_gmail.py, test_reply_text.py | No AI in the check. Thread state uses the time the bot found the reply |
+| FR-FUP-01, 02, 05, NFR-INT-02 (jobs) | Covered | orchestrator/reminders.py, scheduler/reminders.py, orchestrator/sending.py | tests/scheduler/test_reminders.py, test_reply_check.py | |
 | NFR-SEC-05 | Covered | config.py (repr hidden, secret_values), GmailBackend.__repr__ | tests/test_config.py, tests/tools/test_gmail.py | |
 | TR-17 | Covered | tools/gmail.py | tests/tools/test_gmail.py | Read-only select and BODY.PEEK tested |
 | TR-18 | Covered | tools/mail.py get_backend | tests/tools/test_mail.py | Outlook backend in Stage 12 |
@@ -182,3 +189,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-21 — Stage 6 — Keane tested one company (GetGo Technologies) with the real agents and it works; 448 tests pass; checklist ticked; stage-6 merged into main — next is Stage 7 (files).
 - 2026-12-21 — Stage 7 — brief PDF, pitch deck .pptx, meeting notes PDF, files in Documents; 491 tests pass; code review and requirements check done, fixes applied — Keane opens the files on the phone and laptop ([Review]).
 - 2026-12-21 — Stage 7 — Keane's review passed; checklist ticked; stage-7 merged into main — next is Stage 8 (sending, tracking and follow-ups), in a fresh session.
+- 2026-12-21 — Stage 8 — built and reviewed on stage-8 (554 tests pass) — waiting for Keane's live test.
