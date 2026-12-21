@@ -43,8 +43,10 @@ async def make_file(ctx: Ctx, project: Project, out: StageOutput, kind: str) -> 
     }
     if kind == BRIEF_PDF:
         path = files.brief_path(*where)
-        ranking = data.latest_output(ctx.conn, project.id, "ranking")
-        fit = {x["portfolio"]: x["score"] for x in ranking.content["scores"]} if ranking else {}
+        # The ranking this brief was written from, not a later one.
+        rankings = data.output_versions(ctx.conn, project.id, "ranking")
+        used = [r for r in rankings if r.created_at <= out.created_at]
+        fit = {x["portfolio"]: x["score"] for x in used[-1].content["scores"]} if used else {}
 
         def build() -> bytes:
             return files.brief_pdf(out.content, fit=fit, **about)
@@ -64,7 +66,7 @@ async def make_file(ctx: Ctx, project: Project, out: StageOutput, kind: str) -> 
         def build() -> bytes:
             return deck.build_deck(out.content, company=project.company or "")
 
-    return await asyncio.to_thread(files.save_once, path, build)
+    return await asyncio.to_thread(files.save_once, path, build, out.created_at)
 
 
 def _reason(err: Exception) -> str:
@@ -102,7 +104,7 @@ async def _outline_screen(ctx: Ctx, project: Project, out: StageOutput, why: str
     path = files.outline_path(ctx.data_dir, project.id, project.company, out.version)
     text = deck_text(project, out)
     try:
-        await asyncio.to_thread(files.save_once, path, lambda: text.encode())
+        await asyncio.to_thread(files.save_once, path, text.encode, out.created_at)
     except OSError:
         log.exception("could not save the deck outline for project %s", project.id)
         return screen(f"{why} The slide text is saved in BDBot. Try again later.", *rows)

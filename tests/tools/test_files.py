@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from io import BytesIO
 from pathlib import Path
 
@@ -130,3 +131,18 @@ def test_delete_only_this_projects_files__FR_NAV_03(tmp_path):
     files.delete_project_files(tmp_path, 1)  # nothing left: no error
     left = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file())
     assert left == ["briefs/11/a_brief_v1.pdf", "decks/11/a_deck_v1.pptx"]
+
+
+def test_file_from_an_earlier_database_is_not_reused__TR_08(tmp_path):
+    """After a database reset, project 1 version 1 can exist twice: never send the old one."""
+    p = files.save_once(tmp_path / "1" / "a_brief_v1.pdf", lambda: b"old company")
+    os.utime(p, (1_700_000_000, 1_700_000_000))
+    made_at = "2026-12-21T05:00:00+00:00"
+    assert files.save_once(p, lambda: b"new", made_at).read_bytes() == b"new"
+    assert (tmp_path / "1" / "a_brief_v1_old_1700000000.pdf").read_bytes() == b"old company"
+
+
+def test_odd_minutes_do_not_break_the_notes__FR_PIT_06():
+    deck = {"agenda": [{"item": "Hi", "minutes": "<b"}, {"item": "Ok", "minutes": 5}], "slides": []}
+    _, text = read(files.meeting_notes_pdf(deck, [], **ABOUT))
+    assert "Hi (<b min)" in text and "Agenda (5 min)" in text

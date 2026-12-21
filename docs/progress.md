@@ -13,7 +13,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main and pushed. Reconnect notice is wired in Stages 5/8 |
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
-| 7 Files | Not started | | |
+| 7 Files | Waiting for review | 2026-12-21 | All [Agent] items built on branch stage-7 (491 tests). Keane: open the brief PDF, deck and meeting notes PDF on phone and laptop |
 | 8 Sending, tracking and follow-ups | Not started | | |
 | 9 Knowledge base | Not started | | |
 | 10 End-to-end test | Not started | | |
@@ -71,6 +71,10 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 6 — Add contact button (FR-CON-05) — 3678653
 - stage 6 — scripts/try_agent.py for the live [Review] — 3af4ca5
 - stage 6 — review fixes — fd2b965
+- stage 7 — brief PDF (FR-BRF-02, TR-15) — a4e5083, 232c62e
+- stage 7 — pitch deck .pptx from the club template, text outline fallback (FR-PIT-03) — e57bf3e, 232c62e
+- stage 7 — meeting notes PDF and its button (FR-PIT-06) — a4e5083, 232c62e
+- stage 7 — files under Documents (FR-MENU-07); old files deleted on a company change (FR-NAV-03) — 232c62e
 
 ## Requirement coverage
 
@@ -91,7 +95,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-EML-04 | Storage side covered | tools/data.py save_output | tests/tools/test_outputs.py | Refine button in Stage 5 |
 | FR-DUP-01 | Storage side covered | tools/data.py company_key, find_duplicates | tests/tools/test_duplicates.py | Warning in Telegram in Stage 5 |
 | FR-DUP-03 | Storage side covered | tools/data.py set_company, linked_projects; duplicate_link table | tests/tools/test_duplicates.py | Proceed anyway button in Stage 5 |
-| FR-NAV-03 | Storage side covered | tools/data.py set_company, _delete_company_outputs | tests/tools/test_duplicates.py | Back flow in Stage 5; file deletion in Stage 7 |
+| FR-NAV-03 | Covered | tools/data.py set_company, tools/files.py delete_project_files, orchestrator/filing.py delete_files | tests/tools/test_duplicates.py, tests/orchestrator/test_filing.py | Files are deleted right after the database change; if that fails the bot names the folders |
 | FR-ACC-03 | Storage side covered | send_log table (insert-only), tools/data.py log_send | tests/tools/test_logs.py | Called on send in Stage 8 |
 | FR-GML-01 | Covered (live-tested) | auth/mailbox.py connect, tools/gmail.py verify_login, bot/handlers/account.py | tests/auth/test_mailbox.py, tests/bot/test_account.py, tests/tools/test_gmail.py | |
 | FR-GML-02 | Covered | bot/handlers/account.py REJECTED | tests/bot/test_account.py, tests/auth/test_mailbox.py | |
@@ -101,7 +105,7 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-FIND-02..05 | Covered (sample results) | orchestrator/company.py, agents/samples.py | tests/orchestrator/test_company.py | Shown companies filtered in code; real search in Stage 6 |
 | FR-NAV-01..05 | Covered | orchestrator/stages.py, projects.py, outreach.py, company.py | tests/orchestrator/test_navigation.py, test_stages.py | Company change also clears the portfolio selection |
 | FR-MENU-03..05 | Covered | orchestrator/company.py, projects.py | tests/orchestrator/test_navigation.py, tests/bot/test_projects_flow.py | |
-| FR-MENU-07 | Covered (text documents) | orchestrator/documents.py, tools/data.py document_counts, list_emails, send_record | tests/orchestrator/test_documents.py | Added by Keane 2026-12-16; files join it in Stage 7 |
+| FR-MENU-07 | Covered | orchestrator/documents.py, orchestrator/filing.py | tests/orchestrator/test_documents.py, test_filing.py | Files are built on first request, so earlier projects have them too |
 | FR-STS-01..03, NFR-SEC-04 | Covered | orchestrator/projects.py, tools/data.py set_status, status_log (003) | tests/orchestrator/test_sending.py, tests/tools/test_flow_data.py | FR-STS-03 on reply arrival: Stage 8 |
 | FR-RES, FR-MAT, FR-BRF-01/03, FR-PIT-01/02/04/05 | Covered (real agents, run live) | agents/researcher.py, matcher.py, writer.py, deck_builder.py; orchestrator/outreach.py | tests/agents/test_agents.py, tests/orchestrator/test_outreach.py | PDF and .pptx Stage 7. FR-MAT-06 changed to 2-4 sentences (Keane, 2026-12-17), matching the matcher skill; code trims to 4 |
 | FR-FIND-01, 04 | Covered (real agent) | agents/prospector.py, orchestrator/company.py | tests/agents/test_agents.py, tests/orchestrator/test_company.py | |
@@ -123,6 +127,10 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | TR-17 | Covered | tools/gmail.py | tests/tools/test_gmail.py | Read-only select and BODY.PEEK tested |
 | TR-18 | Covered | tools/mail.py get_backend | tests/tools/test_mail.py | Outlook backend in Stage 12 |
 | NFR-INT-01 | Mail layer covered | auth/mailbox.py, tools/gmail.py (MailMaybeSent) | tests/auth/test_mailbox.py, tests/tools/test_gmail.py | Draft kept: Stage 5/8 |
+| FR-BRF-02, TR-15 | Covered | tools/files.py brief_pdf, save_once; orchestrator/filing.py; bot/handlers/common.py send_file | tests/tools/test_files.py, tests/orchestrator/test_filing.py, tests/bot/test_send_file.py | Always one page: long text is shortened in code, with a line saying so |
+| FR-PIT-03 | Covered | tools/deck.py, orchestrator/filing.py | tests/tools/test_deck.py, tests/orchestrator/test_filing.py | Look in PowerPoint and on the phone is Keane's [Review] |
+| FR-PIT-06 | Covered | tools/files.py meeting_notes_pdf | tests/tools/test_files.py, tests/orchestrator/test_filing.py | |
+| NFR-LOC-01 | Covered | orchestrator/screens.py when, day | tests/orchestrator/test_screens.py | |
 
 ## Questions for Keane
 
@@ -153,6 +161,10 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - Old buttons: Stage 2 menu buttons work from any old /start message. When real flows arrive, reject a press if the project is no longer at that stage ("This step is closed.").
 - Bot listens only to messages and button presses (allowed_updates); add types here if a later stage needs them.
 
+- Stage 7: each deck is about 16 MB, because the club template's fonts and pictures are 16 MB. Watch the space on the Pi's SD card.
+- Stage 7: deck text is shrunk to fit using estimated font widths (tools/deck.py _WIDTHS); adjust them if the [Review] shows text too big or too small. The template's 10 slides must keep their order and [bracket] texts.
+- Stage 7: PDFs use Helvetica, so Chinese characters show as "?".
+
 ## Session log
 
 (Date — stage — what was done — what Keane needs to do next.)
@@ -168,3 +180,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 5 — stage moves, all workflow buttons with sample outputs, real Gmail send, follow-ups, Back/Cancel/Reopen, Existing, /update_status; 355 tests pass; code review and requirements check done, fixes applied — Keane clicks through every path in Telegram ([Review]).
 - 2026-12-16 — Stage 5 — Keane's click-through review passed; checklist ticked; stage-5 merged into main (710c6e2) — next is Stage 6 (agents), which needs Keane's runtime/ club details first.
 - 2026-12-21 — Stage 6 — Keane tested one company (GetGo Technologies) with the real agents and it works; 448 tests pass; checklist ticked; stage-6 merged into main — next is Stage 7 (files).
+- 2026-12-21 — Stage 7 — brief PDF, pitch deck .pptx, meeting notes PDF, files in Documents; 491 tests pass; code review and requirements check done, fixes applied — Keane opens the files on the phone and laptop ([Review]).

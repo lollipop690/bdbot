@@ -37,5 +37,5 @@ async def test_failed_upload_says_so_and_goes_on__FR_BRF_02(context, pdf, gone):
     scr = screen("Brief", [btn("Approve", "deck", 1, "ok")], document=pdf)
     await send_screens(context, 111, [scr, screen("next")])
     first, second = context.bot.send_message.call_args_list
-    assert "could not be sent" in first.kwargs["text"] and "Documents" in first.kwargs["text"]
+    assert "sending it in Telegram failed" in first.kwargs["text"] and "Documents" in first.kwargs["text"]
     assert first.kwargs["reply_markup"] is not None and second.kwargs["text"] == "next"

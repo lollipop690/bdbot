@@ -13,6 +13,7 @@ import re
 import shutil
 import unicodedata
 from collections.abc import Callable
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -57,14 +58,23 @@ def notes_path(data_dir: Path, project_id: int, company: str | None, version: in
     return data_dir / DECKS / str(project_id) / f"{slug(company)}_meeting_notes_v{version}.pdf"
 
 
-def save_once(path: Path, build: Callable[[], bytes]) -> Path:
+def save_once(path: Path, build: Callable[[], bytes], made_at: str | None = None) -> Path:
     """Write what `build` returns to `path`, unless that version is already saved.
 
-    Written to a temporary name first, so a failed save never leaves half a file.
+    `made_at`: when the saved output was made (UTC ISO). A file older than that belongs to
+    something else, e.g. a project from before the database was reset: it is renamed and
+    kept, and a new file is built. Written to a temporary name first, so a failed save
+    never leaves half a file.
     """
+    stale = False
     if path.is_file():
-        return path
+        changed = path.stat().st_mtime
+        stale = made_at is not None and changed < datetime.fromisoformat(made_at).timestamp() - 2
+        if not stale:
+            return path
     content = build()
+    if stale:
+        path.rename(path.with_name(f"{path.stem}_old_{int(changed)}{path.suffix}"))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
     try:
@@ -90,6 +100,8 @@ def _plain(text: object) -> str:
     """One line of text in the characters the PDF fonts can show."""
     out = []
     for ch in " ".join(str(text or "").split()).translate(_SYMBOLS):
+        if unicodedata.category(ch) == "Cc":
+            continue
         try:
             ch.encode("cp1252")
             out.append(ch)
@@ -261,7 +273,7 @@ def meeting_notes_pdf(
     """Agenda, talking points and what each slide covers. `headings`: one per slide."""
     st = _styles(10.5)
     agenda = deck.get("agenda") or []
-    total = sum(int(a.get("minutes") or 0) for a in agenda)
+    total = sum(m for a in agenda if isinstance(m := a.get("minutes"), int))
     story = [
         *_header(
             f"Meeting notes: {_clip(company, 12)}",
@@ -269,7 +281,7 @@ def meeting_notes_pdf(
             st,
         ),
         Paragraph(f"Agenda ({total} min)" if total else "Agenda", st["head"]),
-        *_items([f"{_text(a.get('item'))} ({a.get('minutes')} min)" for a in agenda], st),
+        *_items([f"{_text(a.get('item'))} ({_text(a.get('minutes'))} min)" for a in agenda], st),
         Paragraph("Talking points", st["head"]),
         *_items([_text(t) for t in deck.get("talking_points") or []], st),
         Paragraph("What each slide covers", st["head"]),

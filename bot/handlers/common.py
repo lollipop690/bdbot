@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
@@ -90,22 +91,22 @@ def split_messages(lines: list[str], limit: int = MAX_MESSAGE) -> list[str]:
 async def send_file(context: ContextTypes.DEFAULT_TYPE, chat_id: int, scr: Screen) -> None:
     """Send the screen's file. If Telegram does not take it, say so: it is still saved."""
     try:
-        with scr.document.open("rb") as f:
-            await context.bot.send_document(
-                chat_id=chat_id,
-                document=f,
-                filename=scr.document.name,
-                caption=scr.text[:MAX_CAPTION],
-                reply_markup=markup(scr),
-                read_timeout=UPLOAD_SECONDS,
-                write_timeout=UPLOAD_SECONDS,
-            )
+        content = await asyncio.to_thread(scr.document.read_bytes)
+        await context.bot.send_document(
+            chat_id=chat_id,
+            document=content,
+            filename=scr.document.name,
+            caption=scr.text[:MAX_CAPTION],
+            reply_markup=markup(scr),
+            read_timeout=UPLOAD_SECONDS,
+            write_timeout=UPLOAD_SECONDS,
+        )
     except (TelegramError, OSError) as err:
         log.warning("could not send %s: %s", scr.document.name, type(err).__name__)
         await context.bot.send_message(
             chat_id=chat_id,
-            text=f"{scr.document.name} is saved, but it could not be sent in Telegram. To try "
-            "again: /start > Existing outreach project > Documents.",
+            text=f"{scr.document.name} is saved, but sending it in Telegram failed. If it "
+            "does not arrive, open it here: /start > Existing outreach project > Documents.",
             reply_markup=markup(scr),
         )
 
