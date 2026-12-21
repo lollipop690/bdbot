@@ -210,12 +210,12 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 
 ## Stage 7: Files
 
-- [ ] [Agent] Build the brief PDF with ReportLab; save it in `data/briefs/<project>/` and send it in Telegram (FR-BRF-02, TR-15).
+- [x] [Agent] Build the brief PDF with ReportLab; save it in `data/briefs/<project>/` and send it in Telegram (FR-BRF-02, TR-15).
 - [x] [You] Add your club deck template to `templates/slide template/MLDA_deck_template.pptx`.
-- [ ] [Agent] Build the deck with python-pptx from the template; save it in `data/decks/<project>/` and send it in Telegram (FR-PIT-03).
-- [ ] [Agent] Build the meeting notes PDF (agenda, talking points, what each slide covers) with ReportLab; save it in `data/decks/<project>/`; Meeting notes PDF button at stage 6 and under Documents (FR-PIT-06).
-- [ ] [Agent] Add the brief PDF, deck .pptx and meeting notes PDF to Documents (FR-MENU-07).
-- [ ] [Review] Open the PDF and the deck on your phone and laptop.
+- [x] [Agent] Build the deck with python-pptx from the template; save it in `data/decks/<project>/` and send it in Telegram (FR-PIT-03).
+- [x] [Agent] Build the meeting notes PDF (agenda, talking points, what each slide covers) with ReportLab; save it in `data/decks/<project>/`; Meeting notes PDF button at stage 6 and under Documents (FR-PIT-06).
+- [x] [Agent] Add the brief PDF, deck .pptx and meeting notes PDF to Documents (FR-MENU-07).
+- [x] [Review] Open the PDF and the deck on your phone and laptop.
 
 **Done when:** both files arrive in Telegram and are saved under `data/`.
 

@@ -13,7 +13,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main and pushed. Reconnect notice is wired in Stages 5/8 |
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
-| 7 Files | Waiting for review | 2026-12-21 | All [Agent] items built on branch stage-7 (491 tests). Keane: open the brief PDF, deck and meeting notes PDF on phone and laptop |
+| 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
 | 8 Sending, tracking and follow-ups | Not started | | |
 | 9 Knowledge base | Not started | | |
 | 10 End-to-end test | Not started | | |
@@ -181,3 +181,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-16 — Stage 5 — Keane's click-through review passed; checklist ticked; stage-5 merged into main (710c6e2) — next is Stage 6 (agents), which needs Keane's runtime/ club details first.
 - 2026-12-21 — Stage 6 — Keane tested one company (GetGo Technologies) with the real agents and it works; 448 tests pass; checklist ticked; stage-6 merged into main — next is Stage 7 (files).
 - 2026-12-21 — Stage 7 — brief PDF, pitch deck .pptx, meeting notes PDF, files in Documents; 491 tests pass; code review and requirements check done, fixes applied — Keane opens the files on the phone and laptop ([Review]).
+- 2026-12-21 — Stage 7 — Keane's review passed; checklist ticked; stage-7 merged into main — next is Stage 8 (sending, tracking and follow-ups), in a fresh session.
