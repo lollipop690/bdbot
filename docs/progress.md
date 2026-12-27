@@ -12,7 +12,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 3 Storage | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 4 Registration and Gmail | Done | 2026-12-16 | Live tests passed; merged into main and pushed. Reconnect notice is wired in Stages 5/8 |
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
-| 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
+| 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording (Garena email question dropped 2026-12-27) |
 | 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
 | 8 Sending, tracking and follow-ups | Done | 2026-12-27 | Live test passed (real reply arrived in Telegram); merged into main and pushed |
 | 9 Knowledge base | Not started | | |
