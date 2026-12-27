@@ -14,7 +14,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 5 Orchestrator and flow | Done | 2026-12-16 | Review passed; merged into main and pushed |
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording; Garena test email not confirmed as arrived |
 | 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
-| 8 Sending, tracking and follow-ups | Waiting for Keane | 2026-12-21 | Built on stage-8. Live test: send, reply, see the Telegram notice |
+| 8 Sending, tracking and follow-ups | Done | 2026-12-27 | Live test passed (real reply arrived in Telegram). Not yet merged into main |
 | 9 Knowledge base | Not started | | |
 | 10 End-to-end test | Not started | | |
 | 11 Raspberry Pi | Not started | | |
