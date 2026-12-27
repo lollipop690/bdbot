@@ -47,6 +47,7 @@ class FakeGmail:
     body_first: bool = False  # FETCH returns BODY[] before X-GM-THRID
     hidden: int = 0
     logins: list[str] = field(default_factory=list)
+    downloaded: list[int] = field(default_factory=list)  # UIDs whose whole body was read
     flagged_seen: bool = False  # set if anything tried to mark mail as read
     _uids: itertools.count = field(default_factory=lambda: itertools.count(1))
     _threads: itertools.count = field(default_factory=lambda: itertools.count(1000))
@@ -178,6 +179,15 @@ class _FakeIMAP:
             return "OK", [b" ".join(str(m.uid).encode() for m in self._search(args))]
         if command == "FETCH":
             uids = {int(u) for u in args[0].split(",")}
+            if "BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)]" in args[1]:
+                out = []
+                for m in self.box.messages:
+                    if m.uid in uids:
+                        msg = email.message_from_bytes(m.raw, policy=email.policy.default)
+                        head = f"Message-ID: {msg['Message-ID']}\r\nFrom: {msg['From']}\r\n\r\n"
+                        out += [(f"{m.uid} (X-GM-THRID {m.thread_id} UID {m.uid} BODY[HEADER]".encode(), head.encode()), b")"]
+                return "OK", out
+            self.box.downloaded += sorted(uids)
             assert "BODY.PEEK[]" in args[1], "must not mark mail as read"
             out = []
             for m in self.box.messages:

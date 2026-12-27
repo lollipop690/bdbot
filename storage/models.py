@@ -132,6 +132,29 @@ class Email:
 
 
 @dataclass(frozen=True)
+class Reply:
+    """A message found by the reply check (FR-TRK-02)."""
+
+    id: int
+    project_id: int
+    message_id: str
+    thread_id: str
+    kind: str  # reply, bounce
+    same_thread: bool
+    number: int  # Reply 1, 2, ...
+    sender: str
+    subject: str
+    body: str
+    received_at: str  # the sender's clock
+    found_at: str  # our clock
+    notified_at: str | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Reply:
+        return cls(**{**dict(row), "same_thread": bool(row["same_thread"])})
+
+
+@dataclass(frozen=True)
 class Contact:
     id: int
     project_id: int

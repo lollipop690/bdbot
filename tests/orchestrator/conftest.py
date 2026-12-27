@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import pytest
 from cryptography.fernet import Fernet
@@ -19,7 +20,7 @@ from orchestrator.context import Ctx
 from orchestrator.screens import Screen
 from storage.db import connect
 from tools import data
-from tools.mail import OutgoingEmail, SentEmail
+from tools.mail import FoundReply, MailMessage, OutgoingEmail, SentEmail
 
 OWNER_ID = 111
 OWNER_NAME = "Keane"
@@ -53,6 +54,10 @@ class FakeMailbox:
     fail: Exception | None = None
     thread_id: str | None = "T1"
     refused: list[str] = field(default_factory=list)
+    inbox: list[FoundReply] = field(default_factory=list)  # found by the next checks
+    check_fail: Exception | None = None
+    filed_later: str | None = None  # the thread find_thread knows
+    watches: list = field(default_factory=list)
     _ids: itertools.count = field(default_factory=lambda: itertools.count(1))
 
     def verify_login(self) -> str:
@@ -67,8 +72,31 @@ class FakeMailbox:
     def get_thread(self, thread_id):
         return []
 
+    def find_thread(self, message_id):
+        return self.filed_later
+
     def check_replies(self, watch):
-        return []
+        self.watches.append(watch)
+        if self.check_fail is not None:
+            raise self.check_fail
+        out = []
+        for f in self.inbox:
+            m = f.message
+            if m.message_id in watch.known_ids or m.thread_id in watch.ignore_threads:
+                continue
+            if m.thread_id in watch.threads:
+                out.append(FoundReply(m, same_thread=True))
+            elif not f.same_thread:
+                out.append(f)
+        return out
+
+    def receive(self, body="Sounds good. Can we meet?", *, thread="T1", sender="jane@acme.com",
+                subject="Re: MLDA x Acme", date=None, new_thread=False, answers=None):
+        """A message from the company, seen by the next check."""
+        n = next(self._ids)
+        self.inbox.append(FoundReply(
+            MailMessage(f"<in{n}@acme>", thread, sender, [self.address], [], subject,
+                        date or datetime.now(UTC), body, answers), same_thread=not new_thread))
 
 
 class Driver:

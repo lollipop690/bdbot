@@ -64,6 +64,13 @@ BACK_TO_PROJECT = "Back to project"
 OTHER_PROJECT = "Other project"
 DOWNLOAD_DECK = "Download deck (.pptx)"  # FR-PIT-03
 NOTES_PDF = "Meeting notes PDF"  # FR-PIT-06
+VIEW_REPLY = "View reply"  # FR-TRK-02
+ANSWER_REPLY = "Answer their query"
+OPEN_PROJECT = "Open project"
+REOPEN_PROJECT = "Reopen project"  # FR-TRK-04
+NOT_RELATED = "Not related"  # FR-GML-07
+ANSWER_LATEST = "Answer their latest reply"  # FR-FUP-05
+SKIP = "Skip"  # FR-FUP-01: the bot's own reminder draft
 RECONNECT = "Reconnect"  # FR-GML-03, FR-GML-04
 DISCONNECT = "Disconnect"  # FR-GML-03
 
@@ -101,6 +108,9 @@ STATUS_LIST = "stl"
 DOCS = "docs"  # <pid>
 DOC = "doc"  # <pid> <kind> [version]
 DOC_VERSIONS = "docv"  # <pid> <kind>
+REPLY_VIEW = "rv"  # <pid> <reply id>
+REPLY_ANSWER = "ra"  # <pid>
+REPLY_UNLINK = "rn"  # <pid> <reply id>
 
 
 @dataclass(frozen=True)

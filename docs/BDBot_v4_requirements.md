@@ -251,6 +251,7 @@ Six records hold all data; a project is never deleted.
 | email | project id, type (outreach, reminder, thank you, answer), version, To, CC, subject, body, sent flag | Sent emails cannot be edited |
 | send\_log | email id, project id, sent by (member), To, CC, sent time | Written on every send; never edited |
 | project\_thread | project id, thread id, how added (sent or linked), date added, unlinked flag | A project can have several threads (FR-GML-07); the first is the thread of the outreach email |
+| reply | project id, message id, thread id, type (reply or delivery problem), same thread flag, number, sender, subject, body, received time, found time, notified time | Saved once per message by the reply check; the owner is told once |
 
 **Stage state:** draft → 1 Find → 2 Research → 3 Match → 4 Brief → 5 Email → 6 Pitch → deck ready. Back moves to any earlier stage among 1-4 until the outreach email is sent. Any stage → cancelled; cancelled → Reopen returns to the saved stage.
 

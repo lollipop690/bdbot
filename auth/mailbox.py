@@ -142,6 +142,16 @@ async def send(
     return await _run(conn, cfg, backend_factory, lambda b: b.send_email(email))
 
 
+async def find_thread(
+    conn: sqlite3.Connection,
+    cfg: Config,
+    message_id: str,
+    backend_factory: BackendFactory = get_backend,
+) -> str | None:
+    """The thread of a sent email whose thread was not known at send time (FR-GML-06)."""
+    return await _run(conn, cfg, backend_factory, lambda b: b.find_thread(message_id))
+
+
 async def check_replies(
     conn: sqlite3.Connection,
     cfg: Config,

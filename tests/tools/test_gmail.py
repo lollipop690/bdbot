@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import email
+import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
 
 import pytest
 
 from tests.fakes.fake_gmail import FakeGmail
-from tools.gmail import GmailBackend
+from tools.gmail import MAX_HTML, GmailBackend, _html_body
 from tools.mail import (
     MailAuthError,
     MailError,
@@ -121,7 +124,7 @@ def test_partly_refused_send_reports_refused(box):
 
 def test_thread_lookup_crash_never_fails_a_sent_email(box, monkeypatch):
     b = backend(box)
-    monkeypatch.setattr(b, "_find_thread", lambda mid: (_ for _ in ()).throw(AttributeError("x")))
+    monkeypatch.setattr(b, "find_thread", lambda mid: (_ for _ in ()).throw(AttributeError("x")))
     sent = b.send_email(first_email())
     assert sent.thread_id is None and len(box.messages) == 1
 
@@ -324,3 +327,71 @@ def test_reading_never_marks_mail_read__TR_17(box):
     b.get_thread(first.thread_id)
     assert seen["readonly"] is True
     assert not box.flagged_seen  # the fake fails any FETCH without BODY.PEEK
+
+
+def test_known_messages_are_not_downloaded_again__TR_17(box):
+    """Only headers are read for messages the bot already has: checks stay small."""
+    b = backend(box)
+    first = b.send_email(first_email())
+    old = box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    new = box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    box.downloaded.clear()
+    watch = _watch(first)
+    found = b.check_replies(
+        ReplyWatch(threads=watch.threads, addresses=watch.addresses, since=watch.since,
+                   known_ids=frozenset({old.message_id}))
+    )
+    assert [f.message.message_id for f in found] == [new.message_id]
+    assert box.downloaded == [new.uid]
+
+
+def test_html_only_reply_is_read_as_text__FR_TRK_02(box):
+    b = backend(box)
+    first = b.send_email(first_email())
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = "jane@acme.com", ME, "Re: MLDA x Acme"
+    msg["In-Reply-To"] = first.message_id
+    msg.set_content(
+        "<html><head><style>p{color:red}</style></head><body><p>Hi &amp; hello</p>"
+        "<p>Second<br>line</p></body></html>",
+        subtype="html",
+    )
+    box.store(msg)
+    [found] = b.check_replies(_watch(first))
+    assert found.message.body.split("\n") == ["Hi & hello", "Second", "line"]
+
+
+def test_find_thread_of_a_sent_email__FR_GML_06(box):
+    b = backend(box)
+    first = b.send_email(first_email())
+    assert b.find_thread(first.message_id) == first.thread_id
+    assert b.find_thread("") is None
+
+
+def test_ignored_thread_is_not_downloaded__FR_GML_07(box):
+    b = backend(box)
+    first = b.send_email(first_email())
+    other = box.deliver("jane@acme.com", "Something else")
+    box.downloaded.clear()
+    watch = replace(_watch(first), ignore_threads=[str(other.thread_id)])
+    assert b.check_replies(watch) == [] and box.downloaded == []
+
+
+def test_many_messages_are_read_in_parts(box, monkeypatch):
+    monkeypatch.setattr("tools.gmail.FETCH_AT_ONCE", 2)
+    b = backend(box)
+    first = b.send_email(first_email())
+    for _ in range(5):
+        box.deliver("jane@acme.com", "Re: MLDA x Acme", in_reply_to=first.message_id)
+    assert len(b.check_replies(_watch(first))) == 5
+
+
+@pytest.mark.parametrize(
+    "html",
+    ["<style " * 50_000, "<head>" * 50_000 + "x" * 500_000, "<script></style>" * 50_000,
+     "<" * 300_000, "<!--" * 100_000, "<a " * 100_000, "</style " * 50_000, "<br " * 80_000],
+)
+def test_broken_html_does_not_hang(html):
+    started = time.perf_counter()
+    _html_body(html[:MAX_HTML])
+    assert time.perf_counter() - started < 3

@@ -215,7 +215,8 @@ Rules for B:
 1. **Stage 6:** build the deck, agenda and talking points → **Approve or Edit?** Edit changes only the named slides. The .pptx is sent with the deck text; **Download deck (.pptx)** sends it again. **Meeting notes PDF** downloads a separate PDF with the agenda, talking points and what each slide covers. If the .pptx cannot be built, the bot says why and sends a text outline file instead.
 2. Approve → the deck is saved and the project stays open for tracking.
 3. The bot checks each Outlook conversation for replies every 15 minutes (paused if the sign-in expired). **Reply received?**
-   - **Yes:** message the owner (thread: replied); the owner can answer their query; tracking continues for every new reply, also on cancelled projects.
+   - **Yes:** message the owner (thread: replied), labelled "In the same thread" or "Separate email (new thread)", with the first lines of the reply. Buttons: View reply, Answer their query, Open project; Not related on a separate email; Reopen project (instead of Answer) on a cancelled project. Tracking continues for every new reply, also on cancelled projects.
+   - **Delivery problem** (a message from Gmail's mailer-daemon): the owner is told, but it does not count as a reply.
    - **No** → **7 days since the last email?**
      - **Yes:** the bot drafts a reminder: Approve & Send, Refine or Skip (max 2 per project). Skip → re-draft or back to the menu.
      - **No:** check again.

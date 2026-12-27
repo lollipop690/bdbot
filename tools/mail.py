@@ -124,7 +124,9 @@ class ReplyWatch:
     threads: list[str]  # the project's linked threads
     addresses: list[str]  # the project's To and CC
     since: datetime  # the first send
-    ignore_threads: list[str] = field(default_factory=list)  # marked Not related
+    # Not related to this project, or belonging to another one.
+    ignore_threads: list[str] = field(default_factory=list)
+    known_ids: frozenset[str] = frozenset()  # message IDs already saved: skipped
 
 
 class MailBackend(Protocol):
@@ -134,6 +136,9 @@ class MailBackend(Protocol):
         """Log in to sending and reading without sending anything; return the address."""
 
     def send_email(self, email: OutgoingEmail) -> SentEmail: ...
+
+    def find_thread(self, message_id: str) -> str | None:
+        """The thread of an email sent earlier, or None if it is not there."""
 
     def get_thread(self, thread_id: str) -> list[MailMessage]: ...
 

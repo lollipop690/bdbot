@@ -221,17 +221,17 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 
 ## Stage 8: Sending, tracking and follow-ups
 
-- [ ] [Agent] Add the recipients step: Change To, Add CC, Clear CC, Find contacts, Continue; check email format (FR-CON-01, 02).
-- [ ] [Agent] Block Approve & Send until Outlook is connected; keep the draft (FR-ACC-04).
-- [ ] [Agent] Send through Outlook, save the conversation ID, write `send_log`, then ask Draft slides now? (FR-EML-06, 07, FR-ACC-03).
-- [ ] [Agent] Show sending-limit errors and keep the email unsent (NFR-INT-03).
-- [ ] [Agent] Scheduler: check each conversation every 15 minutes; message you on every reply, cancelled projects included (FR-TRK-01 to 05).
-- [ ] [Agent] Scheduler: daily reminder draft after 7 days with no reply, max 2 (FR-FUP-01, 02).
-- [ ] [Agent] Send follow-up menu: Reminder, Thank you, Answer a query; Re-draft or back to menu after discard (FR-FUP-03 to 06).
-- [ ] [Agent] Write tests with mocked Graph replies and a shorter test interval.
-- [ ] [You] Send a real email to a second address you own, reply from it, and check the Telegram message.
+- [x] [Agent] Add the recipients step: Change To, Add CC, Clear CC, Find contacts, Continue; check email format (FR-CON-01, 02).
+- [x] [Agent] Block Approve & Send until Outlook is connected; keep the draft (FR-ACC-04).
+- [x] [Agent] Send through Outlook, save the conversation ID, write `send_log`, then ask Draft slides now? (FR-EML-06, 07, FR-ACC-03).
+- [x] [Agent] Show sending-limit errors and keep the email unsent (NFR-INT-03).
+- [x] [Agent] Scheduler: check each conversation every 15 minutes; message you on every reply, cancelled projects included (FR-TRK-01 to 05).
+- [x] [Agent] Scheduler: daily reminder draft after 7 days with no reply, max 2 (FR-FUP-01, 02).
+- [x] [Agent] Send follow-up menu: Reminder, Thank you, Answer a query; Re-draft or back to menu after discard (FR-FUP-03 to 06).
+- [x] [Agent] Write tests with mocked Graph replies and a shorter test interval.
+- [x] [You] Send a real email to a second address you own, reply from it, and check the Telegram message.
 
-- [ ] [Agent] Show each reply labelled "In the same thread" or "Separate email (new thread)" with a Not related button; send answers and thank-yous in the thread of the latest reply and reminders in the thread of the club's last email (FR-GML-07, FR-GML-08).
+- [x] [Agent] Show each reply labelled "In the same thread" or "Separate email (new thread)" with a Not related button; send answers and thank-yous in the thread of the latest reply and reminders in the thread of the club's last email (FR-GML-07, FR-GML-08).
 
 **Done when:** you send a real email to a test address, reply from that address, and get the reply message in Telegram within 15 minutes.
 
