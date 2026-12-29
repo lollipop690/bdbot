@@ -57,7 +57,7 @@ class FakeBackend:
         self.prompts: list[str] = []
         self.calls: list[tuple] = []
 
-    async def call(self, task, prompt, model, schema):
+    async def call(self, task, prompt, model, schema, search=None):
         self.prompts.append(prompt)
         self.calls.append((task.name, model, schema is not None))
         answer = self.answers.pop(0)

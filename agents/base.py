@@ -22,7 +22,7 @@ import json
 import logging
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -36,6 +36,9 @@ log = logging.getLogger(__name__)
 RUNTIME_DIR = Path(__file__).resolve().parent.parent / "runtime"
 TIMEOUT_SECONDS = 300  # a hung call must not block the bot for ever
 MAX_ATTEMPTS = 2  # the first answer, then one retry with the problems listed
+
+SEARCH_TOOL = "search_club_knowledge"
+CONTEXT_FILE = "CLAUDE.md"  # the shared club context, always in the prompt (FR-KB-01)
 
 Check = Callable[[Any], list[str]]  # returns problems; empty list = fine
 
@@ -59,6 +62,7 @@ class Task:
     tools: tuple[str, ...]
     model_key: str  # "main" or "fast"
     schema_path: str | None
+    knowledge: bool = False  # may use the club files (runtime/agents.json)
 
 
 @dataclass(frozen=True)
@@ -82,10 +86,34 @@ class RawResult:
     status: int | None = None  # HTTP status of that failure, if known
 
 
+Search = Callable[[str, str | None], Awaitable[list[dict]]]  # (query, portfolio)
+
+
 class Backend(Protocol):
     provider: str
 
-    async def call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult: ...
+    async def call(
+        self,
+        task: Task,
+        prompt: str,
+        model: str,
+        schema: dict | None,
+        search: Search | None = None,
+    ) -> RawResult: ...
+
+
+class Knowledge(Protocol):
+    """The club files, given by the orchestrator (tools/knowledge.py)."""
+
+    async def ready(self) -> bool: ...
+
+    async def files(self) -> set[str]: ...
+
+    async def portfolio_descriptions(self) -> list[dict]: ...
+
+    async def search_club_knowledge(
+        self, query: str, portfolio: str | None = None
+    ) -> list[dict]: ...
 
 
 UsageSink = Callable[[dict], None]
@@ -93,14 +121,18 @@ UsageSink = Callable[[dict], None]
 
 def load_tasks(runtime_dir: Path = RUNTIME_DIR) -> dict[str, Task]:
     """The tasks in runtime/agents.json."""
-    raw = json.loads((runtime_dir / "agents.json").read_text(encoding="utf-8"))["tasks"]
+    setup = json.loads((runtime_dir / "agents.json").read_text(encoding="utf-8"))
+    raw = setup["tasks"]
+    # TR-09: listed under later_tools, or among a task's own tools.
+    searchers = set((setup.get("later_tools") or {}).get(SEARCH_TOOL) or ())
     return {
         name: Task(
             name=name,
             skill=spec["skill"],
-            tools=tuple(spec.get("tools") or ()),
+            tools=tuple(t for t in spec.get("tools") or () if t != SEARCH_TOOL),
             model_key=spec["model"],
             schema_path=spec.get("schema"),
+            knowledge=name in searchers or SEARCH_TOOL in (spec.get("tools") or ()),
         )
         for name, spec in raw.items()
     }
@@ -132,6 +164,19 @@ def build_prompt(task: Task, payload: dict) -> str:
     )
 
 
+def source_problems(output: Any, allowed: set[str], given: str) -> list[str]:
+    """FR-KB-02, FR-KB-03: each cited source is the shared context, a club file, or a file
+    already named in the input (e.g. the draft being revised)."""
+    if not isinstance(output, dict):
+        return []
+    named = {str(s.get("file", "")).strip() for s in output.get("club_sources") or []}
+    wrong = sorted(f for f in named if not any(a in f for a in allowed) and (not f or json.dumps(f) not in given))
+    return [
+        f'club_sources: "{f}" is not a club file. Cite a real one or use a [placeholder]'
+        for f in wrong
+    ]
+
+
 def retry_prompt(prompt: str, problems: list[str]) -> str:
     listed = "\n".join(f"- {p}" for p in problems)
     return f"{prompt}\n\nYour previous answer had these problems. Fix them:\n{listed}"
@@ -146,9 +191,11 @@ class AgentRunner:
         backend: Backend,
         on_usage: UsageSink,
         runtime_dir: Path = RUNTIME_DIR,
+        knowledge: Knowledge | None = None,
     ):
         self.cfg = cfg
         self.backend = backend
+        self.knowledge = knowledge
         self.on_usage = on_usage
         self.runtime_dir = runtime_dir
         self.tasks = load_tasks(runtime_dir)
@@ -178,29 +225,40 @@ class AgentRunner:
             raise AgentError(task_name, "this task is not in runtime/agents.json")
         schema = load_schema(task.schema_path, self.runtime_dir)
         model = self.model_for(task)
+        search, sources = None, {CONTEXT_FILE}
+        if self.knowledge is not None and task.knowledge:
+            descriptions = await self.knowledge.portfolio_descriptions()  # FR-KB-01
+            payload = {**payload, "portfolio_descriptions": descriptions}
+            sources |= await self.knowledge.files()
+            if await self.knowledge.ready():
+                search = self.knowledge.search_club_knowledge  # FR-KB-02
         base = build_prompt(task, payload)
+        given = json.dumps(payload)
         prompt = base
         problems: list[str] = []
         for attempt in range(1, MAX_ATTEMPTS + 1):
-            raw = await self._call(task, prompt, model, schema)
+            raw = await self._call(task, prompt, model, schema, search)
             self._log_usage(task, raw, model, project_id, stage)
             if raw.error:  # NFR-INT-02: the service failed; asking again rarely helps
                 log.warning("%s failed: %s", task.name, raw.error)
                 raise AgentError(task.skill, service_message(raw.status))
             output = _parse(raw.output, schema)
             problems = schema_problems(schema, output)
-            if not problems and check is not None:
-                problems = check(output)
+            if not problems:
+                problems = source_problems(output, sources, given)
+                problems += check(output) if check is not None else []
             if not problems:
                 return output
             log.warning("%s answer %d had problems: %s", task.name, attempt, problems)
             prompt = retry_prompt(base, problems)
         raise AgentError(task.skill, "the answer did not pass the checks: " + "; ".join(problems))
 
-    async def _call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult:
+    async def _call(
+        self, task: Task, prompt: str, model: str, schema: dict | None, search: Search | None
+    ) -> RawResult:
         try:
             return await asyncio.wait_for(
-                self.backend.call(task, prompt, model, schema), timeout=TIMEOUT_SECONDS
+                self.backend.call(task, prompt, model, schema, search), timeout=TIMEOUT_SECONDS
             )
         except AgentError:
             raise
@@ -267,13 +325,21 @@ class ClaudeSdkBackend:
         "GMAIL_APP_PASSWORD",
         "MS_CLIENT_ID",
         "MS_TENANT_ID",
+        "VOYAGE_API_KEY",
     )
 
     def __init__(self, cfg: Config, runtime_dir: Path = RUNTIME_DIR):
         self.cfg = cfg
         self.runtime_dir = runtime_dir
 
-    def options(self, task: Task, model: str, schema: dict | None, cwd: Path) -> Any:
+    def options(
+        self,
+        task: Task,
+        model: str,
+        schema: dict | None,
+        cwd: Path,
+        search: Search | None = None,
+    ) -> Any:
         from claude_agent_sdk import ClaudeAgentOptions
 
         return ClaudeAgentOptions(
@@ -281,7 +347,9 @@ class ClaudeSdkBackend:
             setting_sources=["project"],  # cwd's .claude/ and CLAUDE.md only
             skills=[task.skill],
             tools=[*task.tools, "Skill"],  # the only tools that exist for this call
-            allowed_tools=list(task.tools),
+            allowed_tools=[*task.tools, *([f"mcp__club__{SEARCH_TOOL}"] if search else [])],
+            mcp_servers={"club": club_server(search)} if search else {},
+            strict_mcp_config=True,  # only the server above, never one from a settings file
             disallowed_tools=["Bash", "Write", "Edit", "NotebookEdit"],
             permission_mode="dontAsk",
             model=model,
@@ -295,7 +363,14 @@ class ClaudeSdkBackend:
             },
         )
 
-    async def call(self, task: Task, prompt: str, model: str, schema: dict | None) -> RawResult:
+    async def call(
+        self,
+        task: Task,
+        prompt: str,
+        model: str,
+        schema: dict | None,
+        search: Search | None = None,
+    ) -> RawResult:
         from claude_agent_sdk import ResultError, ResultMessage, query
 
         result = RawResult(output=None, error="no result message")
@@ -308,7 +383,7 @@ class ClaudeSdkBackend:
                     shutil.copytree(src, cwd / name)
                 elif src.is_file():
                     shutil.copy2(src, cwd / name)
-            options = self.options(task, model, schema, cwd)
+            options = self.options(task, model, schema, cwd, search)
             # Read the stream to its end and close it, so the CLI process always stops.
             async with contextlib.aclosing(query(prompt=prompt, options=options)) as stream:
                 # After a failed result the SDK also raises ResultError; the result says why.
@@ -317,6 +392,44 @@ class ClaudeSdkBackend:
                         if isinstance(msg, ResultMessage):
                             result = result_from_message(msg, model, schema)
         return result
+
+
+async def search_answer(search: Search, args: dict) -> dict:
+    """The tool's answer for the agent. A failed search never stops the draft (FR-KB-03)."""
+    try:
+        hits = await search(str(args.get("query") or ""), args.get("portfolio") or None)
+    except Exception as exc:  # noqa: BLE001 (network, key, index: all mean "no facts found")
+        log.warning("club search failed: %s: %s", type(exc).__name__, exc)
+        text = "The search failed. Use a [placeholder] for any club fact you do not have."
+        return {"content": [{"type": "text", "text": text}], "is_error": True}
+    log.info("club search: %d result(s)", len(hits))
+    text = json.dumps(hits, ensure_ascii=False, indent=1) if hits else "Nothing found."
+    return {"content": [{"type": "text", "text": text}]}
+
+
+def club_server(search: Search) -> Any:
+    """search_club_knowledge(query, portfolio?) as an in-process tool (TR-09)."""
+    from claude_agent_sdk import create_sdk_mcp_server, tool
+
+    @tool(
+        SEARCH_TOOL,
+        "Search the club's own files. Each result has its text and its source file.",
+        {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "What to look for"},
+                "portfolio": {
+                    "type": "string",
+                    "description": "Optional: one portfolio's exact name",
+                },
+            },
+            "required": ["query"],
+        },
+    )
+    async def run(args: dict) -> dict:
+        return await search_answer(search, args)
+
+    return create_sdk_mcp_server("club", tools=[run])
 
 
 def service_message(status: int | None) -> str:

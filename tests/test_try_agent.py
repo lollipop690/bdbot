@@ -23,7 +23,7 @@ class ByTask:
     def __init__(self):
         self.tasks: list[str] = []
 
-    async def call(self, task, prompt, model, schema):
+    async def call(self, task, prompt, model, schema, search=None):
         self.tasks.append(task.name)
         path = FIX / f"{task.name}.json"
         out = json.loads(path.read_text()) if path.exists() else "Short answer."
