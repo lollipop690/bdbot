@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 RUNTIME_DIR = ROOT / "runtime"
+MATERIALS_DIR = ROOT / "club_materials"  # TR-09: the club's own files
 
 REQUIRED = (
     "TELEGRAM_BOT_TOKEN",
@@ -40,6 +41,7 @@ DEFAULTS = {
     "MODEL_PROVIDER": "claude",
     "MODEL_MAIN": "claude-sonnet-5-5",
     "MODEL_FAST": "claude-haiku-5-5",
+    "VOYAGE_MODEL": "voyage-4",  # TR-09: embeddings for the club files
     "AGENT_MAX_TURNS": "20",
     "REPLY_CHECK_SECONDS": "900",  # FR-TRK-01: every 15 minutes
     "LOG_LEVEL": "INFO",
@@ -67,6 +69,8 @@ class Config:
     gmail_test_recipients: tuple[str, ...] = ()
     ms_client_id: str | None = field(default=None, repr=False)
     ms_tenant_id: str | None = field(default=None, repr=False)
+    voyage_api_key: str | None = field(default=None, repr=False)  # optional (FR-KB-04)
+    voyage_model: str = DEFAULTS["VOYAGE_MODEL"]
     model_provider: str = DEFAULTS["MODEL_PROVIDER"]
     model_main: str = DEFAULTS["MODEL_MAIN"]
     model_fast: str = DEFAULTS["MODEL_FAST"]
@@ -86,6 +90,7 @@ class Config:
             self.anthropic_api_key,
             self.token_encryption_key,
             self.gmail_app_password,
+            self.voyage_api_key,
         ]
         return [v for v in values if v]
 
@@ -190,6 +195,8 @@ def load_config(env: Mapping[str, str] | None = None, env_file: Path | None = No
         gmail_test_recipients=_parse_addresses(get("GMAIL_TEST_RECIPIENTS")),
         ms_client_id=get("MS_CLIENT_ID") or None,
         ms_tenant_id=get("MS_TENANT_ID") or None,
+        voyage_api_key=get("VOYAGE_API_KEY") or None,
+        voyage_model=opt("VOYAGE_MODEL"),
         model_provider=model_provider,
         model_main=opt("MODEL_MAIN"),
         model_fast=opt("MODEL_FAST"),

@@ -158,3 +158,11 @@ def test_reads_env_file(tmp_path, monkeypatch):
     cfg = load_config(env_file=env_file)
     assert isinstance(cfg, Config)
     assert cfg.owner_chat_id == 111
+
+
+def test_voyage_key_is_optional_and_secret__FR_KB_04_NFR_SEC_01():
+    cfg = load_config(base_env())
+    assert cfg.voyage_api_key is None and cfg.voyage_model == "voyage-4"
+    cfg = load_config(base_env(VOYAGE_API_KEY=" vk-1 ", VOYAGE_MODEL="voyage-4-lite"))
+    assert cfg.voyage_api_key == "vk-1" and cfg.voyage_model == "voyage-4-lite"
+    assert "vk-1" in cfg.secret_values() and "vk-1" not in repr(cfg)

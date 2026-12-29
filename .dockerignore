@@ -5,7 +5,8 @@ project.json
 docs/
 Session Summary Learning Journal/
 tests/
-scripts/
+scripts/*
+!scripts/reindex.py
 .git/
 .gitignore
 .venv/
