@@ -164,13 +164,29 @@ def build_prompt(task: Task, payload: dict) -> str:
     )
 
 
-def source_problems(output: Any, allowed: set[str], given: str) -> list[str]:
-    """FR-KB-02, FR-KB-03: each cited source is the shared context, a club file, or a file
-    already named in the input (e.g. the draft being revised)."""
+def cited_files(value: Any) -> set[str]:
+    """Every club_sources file named anywhere in the input (e.g. the draft being revised)."""
+    if isinstance(value, list):
+        return set().union(*map(cited_files, value))
+    if not isinstance(value, dict):
+        return set()
+    found = {str(c.get("file", "")).strip() for c in value.get("club_sources") or []}
+    return (found - {""}).union(*map(cited_files, value.values()))
+
+
+def source_problems(output: Any, allowed: set[str]) -> list[str]:
+    """FR-KB-02, FR-KB-03: each cited source is the shared context, a club file, or a
+    source already in the input."""
     if not isinstance(output, dict):
         return []
     named = {str(s.get("file", "")).strip() for s in output.get("club_sources") or []}
-    wrong = sorted(f for f in named if not any(a in f for a in allowed) and (not f or json.dumps(f) not in given))
+    # A note after the name is fine: "profile.md, Numbers" or "CLAUDE.md (key facts)".
+    known = {
+        f
+        for f in named
+        if any(f == a or f.startswith((f"{a} ", f"{a},", f"{a}:", f"{a}#")) for a in allowed)
+    }
+    wrong = sorted(named - known)
     return [
         f'club_sources: "{f}" is not a club file. Cite a real one or use a [placeholder]'
         for f in wrong
@@ -225,7 +241,7 @@ class AgentRunner:
             raise AgentError(task_name, "this task is not in runtime/agents.json")
         schema = load_schema(task.schema_path, self.runtime_dir)
         model = self.model_for(task)
-        search, sources = None, {CONTEXT_FILE}
+        search, sources = None, {CONTEXT_FILE} | cited_files(payload)
         if self.knowledge is not None and task.knowledge:
             descriptions = await self.knowledge.portfolio_descriptions()  # FR-KB-01
             payload = {**payload, "portfolio_descriptions": descriptions}
@@ -233,7 +249,6 @@ class AgentRunner:
             if await self.knowledge.ready():
                 search = self.knowledge.search_club_knowledge  # FR-KB-02
         base = build_prompt(task, payload)
-        given = json.dumps(payload)
         prompt = base
         problems: list[str] = []
         for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -245,7 +260,7 @@ class AgentRunner:
             output = _parse(raw.output, schema)
             problems = schema_problems(schema, output)
             if not problems:
-                problems = source_problems(output, sources, given)
+                problems = source_problems(output, sources)
                 problems += check(output) if check is not None else []
             if not problems:
                 return output
@@ -411,6 +426,8 @@ def club_server(search: Search) -> Any:
     """search_club_knowledge(query, portfolio?) as an in-process tool (TR-09)."""
     from claude_agent_sdk import create_sdk_mcp_server, tool
 
+    from agents.matcher import PORTFOLIOS  # here, because matcher imports this module
+
     @tool(
         SEARCH_TOOL,
         "Search the club's own files. Each result has its text and its source file.",
@@ -420,6 +437,7 @@ def club_server(search: Search) -> Any:
                 "query": {"type": "string", "description": "What to look for"},
                 "portfolio": {
                     "type": "string",
+                    "enum": list(PORTFOLIOS),
                     "description": "Optional: one portfolio's exact name",
                 },
             },

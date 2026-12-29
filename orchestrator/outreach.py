@@ -790,6 +790,12 @@ async def on_deck(ctx: Ctx, project: Project, args: list[str]) -> list[Screen]:
     return [screen(s.STALE)]
 
 
+def merged_sources(old: dict, made: dict) -> list[dict]:
+    """FR-KB-02: slides that were not edited keep their sources, so both lists count."""
+    both = [*(old.get("club_sources") or []), *(made.get("club_sources") or [])]
+    return [c for i, c in enumerate(both) if c not in both[:i]]
+
+
 async def on_deck_edit_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
     """FR-PIT-02: change only the named slides; the others are kept as they were."""
     if len(text) > MAX_COMMENT:
@@ -817,6 +823,7 @@ async def on_deck_edit_text(ctx: Ctx, project: Project, text: str) -> list[Scree
             **made,
             "slides": slides,
             "changed_slides": numbers,
+            "club_sources": merged_sources(old, made),
             "_portfolios": old.get("_portfolios"),
         },
     )

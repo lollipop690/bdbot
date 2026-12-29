@@ -332,4 +332,5 @@ class ClubKnowledge:
         return [
             {k: v for k, v in vars(c).items() if v}  # untagged fields are left out
             for c in hits
+            if (self.folder / c.file).is_file()  # deleted since the last re-index
         ]

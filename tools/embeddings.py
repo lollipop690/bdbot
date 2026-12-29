@@ -56,8 +56,8 @@ class VoyageEmbedder:
         return vectors
 
     def query(self, text: str, model: str | None = None) -> list[float]:
-        """The vector for one search, with the model the index was made with. Never waits."""
-        return self._embed([text], "query", model or self.model, waits=0)[0]
+        """The vector for one search, with the model the index was made with. Waits once at most."""
+        return self._embed([text], "query", model or self.model, waits=1)[0]
 
     def _embed(self, texts: list[str], kind: str, model: str, waits: int) -> list[list[float]]:
         for left in range(waits, -1, -1):

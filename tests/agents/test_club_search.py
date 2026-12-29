@@ -12,6 +12,7 @@ from agents.base import (
     club_server,
     load_tasks,
     search_answer,
+    source_problems,
 )
 from tests.agents.test_base import GOOD_SCORES, FakeBackend, make_cfg
 
@@ -141,3 +142,16 @@ def test_sdk_options_offer_only_the_club_tool__TR_09(tmp_path):
     assert opts.env["VOYAGE_API_KEY"] == ""
     assert backend.options(task, "m", None, tmp_path).mcp_servers == {}
     assert club_server(search_ok)["type"] == "sdk"
+
+
+def test_only_real_file_names_count_as_sources__FR_KB_02():
+    allowed = {"CLAUDE.md", "profile.md"}
+    assert source_problems(email("profile.md, Numbers", "CLAUDE.md (key facts)"), allowed) == []
+    assert len(source_problems(email("old-profile.md", "x/CLAUDE.md", "file"), allowed)) == 3
+
+
+async def test_words_from_the_input_are_not_sources__FR_KB_03():
+    r = runner(email("profile"), email("Acme"), knowledge=FakeKnowledge())
+    with pytest.raises(AgentError, match="not a club file"):
+        payload = {"profile": {"company": "Acme"}}
+        await r.run("write_answer", payload, project_id=1, stage="follow_up")

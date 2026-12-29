@@ -164,6 +164,13 @@ async def test_search_gives_text_with_its_source_file__FR_KB_02(folder, club):
         await club.search_club_knowledge("x", "Events")
 
 
+async def test_a_deleted_file_is_not_found_even_before_the_reindex(folder, club):
+    (folder / "profile.md").write_text(PROFILE)
+    reindex(folder, club.store, club.embedder)
+    (folder / "profile.md").unlink()
+    assert await club.search_club_knowledge("podcast") == []
+
+
 async def test_failed_reindex_keeps_the_old_index(folder, club):
     (folder / "profile.md").write_text(PROFILE)
     reindex(folder, club.store, club.embedder)

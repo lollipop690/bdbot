@@ -33,7 +33,7 @@ def test_documents_and_query_use_their_own_input_type(http):
     assert http.calls[0].request.headers["Authorization"] == "Bearer vk"
 
 
-def test_indexing_waits_out_the_rate_limit_but_a_search_does_not(http):
+def test_indexing_waits_out_the_rate_limit_and_a_search_waits_once(http):
     http.post(URL, status=429)
     http.post(URL, json=answer([1.0]))
     waits = []
@@ -43,7 +43,7 @@ def test_indexing_waits_out_the_rate_limit_but_a_search_does_not(http):
     http.replace(responses.POST, URL, status=429)
     with pytest.raises(EmbeddingError, match="busy"):
         e.query("q")
-    assert len(waits) == 1
+    assert len(waits) == 2  # one more, then it gives up
 
 
 @pytest.mark.parametrize(
