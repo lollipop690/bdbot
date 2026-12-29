@@ -111,7 +111,7 @@ def _email_text(ctx: Ctx, project: Project, email: Email) -> str:
         f"To: {', '.join(to) or '(none)'}\n"
         f"CC: {', '.join(cc) or '(none)'}\n"
         f"Subject: {email.subject}\n\n{email.body}"
-    )
+    ) + s.club_facts(email.based_on.get("club_sources"), "email")  # FR-KB-02
 
 
 def _versions(ctx: Ctx, project: Project, kind: str) -> list[StageOutput] | list[Email]:

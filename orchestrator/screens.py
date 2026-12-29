@@ -206,3 +206,11 @@ def items(values: list | None) -> str:
 
 def or_not_sure(value: str | None) -> str:
     return value if value and value.strip() else "[not sure]"
+
+
+def club_facts(sources: list[dict] | None, where: str) -> str:
+    """The club facts used with their source file (FR-KB-02), for Keane only; "" if none."""
+    if not sources:
+        return ""
+    lines = [f"  - {c.get('fact', '')} [{c.get('file', '')}]" for c in sources]
+    return f"\n\nClub facts used (not in the {where}):\n" + "\n".join(lines)

@@ -12,7 +12,7 @@ import logging
 from auth import mailbox
 from orchestrator import screens as s
 from orchestrator.context import Ctx
-from orchestrator.outreach import draft_or_stale, show_draft
+from orchestrator.outreach import draft_or_stale, show_draft, with_sources
 from orchestrator.screens import Screen, btn, screen
 from orchestrator.stages import Stage
 from storage.models import Email, Project
@@ -99,7 +99,7 @@ def followup_screen(project: Project, draft: Email, intro: str = "") -> Screen:
         f"Follow-up draft: {label} (version {draft.version}). {project.company}\n"
         f"{_recipients_line(project.to, project.cc)}\n"
         f"Subject: {draft.subject}\n\n{draft.body}\n{s.SIGNOFF_NOTE}"
-    )
+    ) + s.club_facts(draft.based_on.get("club_sources"), "email")  # FR-KB-02
     if intro:
         text = f"{intro}\n\n{text}"
     return screen(
@@ -216,7 +216,7 @@ async def draft_followup(
         kind,
         _thread_subject(ctx, project, kind),
         made["body"],
-        {"input": given, "auto": True} if auto else {"input": given},
+        with_sources({"input": given, "auto": True} if auto else {"input": given}, made),
     )
 
 

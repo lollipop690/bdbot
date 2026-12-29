@@ -261,7 +261,7 @@ def brief_text(project: Project, out: StageOutput) -> str:
         text += "\n\nEarlier versions are kept."
     if b.get("note"):
         text += f"\nNote: {b['note']}"
-    return text
+    return text + s.club_facts(b.get("club_sources"), "PDF")  # FR-KB-02
 
 
 def brief_screen(project: Project, out: StageOutput) -> Screen:
@@ -524,7 +524,7 @@ def email_screen(project: Project, draft: Email, intro: str = "") -> Screen:
         f"To: {', '.join(project.to) or '(none)'}\n"
         f"CC: {', '.join(project.cc) or '(none)'}\n"
         f"Subject: {draft.subject}\n\n{draft.body}\n{s.SIGNOFF_NOTE}"
-    )
+    ) + s.club_facts(draft.based_on.get("club_sources"), "email")  # FR-KB-02
     if draft.version > 1:
         text += "\n\n(Earlier versions are kept.)"
     return screen(
@@ -548,6 +548,11 @@ def show_draft(ctx: Ctx, project: Project, draft: Email, intro: str = "") -> Scr
     return sending.followup_screen(project, draft, intro)
 
 
+def with_sources(based_on: dict, made: dict) -> dict:
+    """What a draft was made from, with the source file of each club fact (FR-KB-02)."""
+    return {**based_on, "club_sources": made.get("club_sources", [])}
+
+
 async def outreach_draft(ctx: Ctx, project: Project, intro: str = "") -> Screen:
     """The latest unsent draft if it was made from the current brief and To; otherwise a
     new version (FR-EML-01, FR-NAV-02/03)."""
@@ -567,7 +572,7 @@ async def outreach_draft(ctx: Ctx, project: Project, intro: str = "") -> Screen:
             _content(ctx, project, "ranking"),
         )
         draft = data.create_email(
-            ctx.conn, project.id, "outreach", made["subject"], made["body"], want
+            ctx.conn, project.id, "outreach", made["subject"], made["body"], with_sources(want, made)
         )
     ctx.open(project.id)
     return show_draft(ctx, project, draft, intro)
@@ -602,7 +607,13 @@ async def on_refine_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
         ctx.open(project.id)
         return [screen(s.CLOSED)]
     made = await ctx.agents.revise_email(
-        project.id, {"subject": email.subject, "body": email.body}, text
+        project.id,
+        {
+            "subject": email.subject,
+            "body": email.body,
+            "club_sources": email.based_on.get("club_sources", []),
+        },
+        text,
     )
     new = data.create_email(
         ctx.conn,
@@ -610,7 +621,7 @@ async def on_refine_text(ctx: Ctx, project: Project, text: str) -> list[Screen]:
         email.kind,
         email.subject if email.kind != "outreach" else made["subject"],
         made["body"],
-        {**email.based_on, "comment": text},
+        with_sources({**email.based_on, "comment": text}, made),
     )
     ctx.open(project.id)
     return [show_draft(ctx, project, new)]
@@ -695,7 +706,7 @@ def deck_text(project: Project, out: StageOutput) -> str:
         lines.append(f"\nChanged slides: {', '.join(map(str, d.get('changed_slides', [])))}")
     if d.get("note"):
         lines.append(f"Note: {d['note']}")
-    return "\n".join(lines)
+    return "\n".join(lines) + s.club_facts(d.get("club_sources"), "slides")  # FR-KB-02
 
 
 def deck_rows(project: Project) -> list[list]:
