@@ -15,7 +15,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording (Garena email question dropped 2026-12-27) |
 | 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
 | 8 Sending, tracking and follow-ups | Done | 2026-12-27 | Live test passed (real reply arrived in Telegram); merged into main and pushed |
-| 9 Knowledge base | Not started | | |
+| 9 Knowledge base | Waiting for Keane | 2026-12-29 | Built on branch stage-9 (not merged, not pushed). Keane: VOYAGE_API_KEY in .env, rebuild, re-index, then the [Review] |
 | 10 End-to-end test | Not started | | |
 | 11 Raspberry Pi | Not started | | |
 | 12 NTU Outlook (optional) | Not started | | Only if NTU approves |
@@ -80,6 +80,11 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - stage 8 — daily reminder draft after 7 days, max 2 (FR-FUP-01, 02) — 491728c, 72c1765
 - stage 8 — reply labels, Not related, answer from the latest reply (FR-GML-07, 08, FR-FUP-05) — 07fba03, 491728c, 72c1765
 - stage 8 — tests with a fake mailbox and a short interval — 07fba03, 491728c, 72c1765
+- stage 9 — LanceDB store, storage/vector.py — ae7845b
+- stage 9 — scripts/reindex.py, Voyage embeddings, search_club_knowledge (tools/knowledge.py) — 42d8ab7
+- stage 9 — portfolio descriptions from club_materials/, [to add] when empty (FR-KB-01 to 04) — 7918d66
+- stage 9 — source file of each club fact saved and shown on drafts (FR-KB-02) — e2d1205
+- stage 9 — review fixes — e4ecbb0
 
 ## Requirement coverage
 
@@ -138,8 +143,15 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 | FR-PIT-03 | Covered | tools/deck.py, orchestrator/filing.py | tests/tools/test_deck.py, tests/orchestrator/test_filing.py | Look in PowerPoint and on the phone is Keane's [Review] |
 | FR-PIT-06 | Covered | tools/files.py meeting_notes_pdf | tests/tools/test_files.py, tests/orchestrator/test_filing.py | |
 | NFR-LOC-01 | Covered | orchestrator/screens.py when, day | tests/orchestrator/test_screens.py | |
+| FR-KB-01, 04 | Covered | agents/base.py run, tools/knowledge.py, scripts/reindex.py | tests/agents/test_club_search.py, tests/tools/test_knowledge.py | Core context is runtime/CLAUDE.md. Descriptions are read straight from the .md/.txt files, no index needed |
+| FR-KB-02 | Covered | agents/base.py source_problems, orchestrator/outreach.py with_sources, screens.py club_facts | tests/orchestrator/test_club_sources.py, tests/agents/test_club_search.py | Emails keep sources in email.based_on; shown in Telegram only |
+| FR-KB-03 | Relies on the prompt, source names checked in code | runtime/CLAUDE.md rule 2, agents/base.py source_problems | tests/agents/test_club_search.py | Check a missing figure in the [Review] run |
+| TR-09 | Covered | storage/vector.py, tools/embeddings.py, tools/knowledge.py | tests/storage/test_vector.py, tests/tools/test_embeddings.py, tests/tools/test_knowledge.py | Short portfolio sections stay under 500 tokens so their tag is exact |
 
 ## Questions for Keane
+
+- Stage 9: runtime/CLAUDE.md also has the four portfolio descriptions, so agents get them twice (there and from club_materials/). Keep that table, or shorten it?
+- Stage 9: Voyage AI token use goes to the bot log only, not usage_log. Should NFR-COST-01 cover it?
 
 - Stage 4: should separate emails from a company's subdomains count (e.g. news@mail.acme.com when you wrote to jane@acme.com)? Right now only the exact domain counts. Mail in Spam is never seen.
 
@@ -171,6 +183,8 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - Stage 7: each deck is about 16 MB, because the club template's fonts and pictures are 16 MB. Watch the space on the Pi's SD card.
 - Stage 7: deck text is shrunk to fit using estimated font widths (tools/deck.py _WIDTHS); adjust them if the [Review] shows text too big or too small. The template's 10 slides must keep their order and [bracket] texts.
 - Stage 7: PDFs use Helvetica, so Chinese characters show as "?".
+- Stage 9: agents.json needs no edit: tasks under later_tools get the search tool once an index and a key exist.
+- Stage 9: Voyage's lowest limit is about 3 requests a minute; a search waits 25 s once, then the agent uses a placeholder. The bot image grew from 851 MB to 1.55 GB (LanceDB): watch the Pi's space, and test LanceDB on arm64 in Stage 11.
 
 ## Session log
 
@@ -190,3 +204,5 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 - 2026-12-21 — Stage 7 — brief PDF, pitch deck .pptx, meeting notes PDF, files in Documents; 491 tests pass; code review and requirements check done, fixes applied — Keane opens the files on the phone and laptop ([Review]).
 - 2026-12-21 — Stage 7 — Keane's review passed; checklist ticked; stage-7 merged into main — next is Stage 8 (sending, tracking and follow-ups), in a fresh session.
 - 2026-12-21 — Stage 8 — built and reviewed on stage-8 (554 tests pass) — waiting for Keane's live test.
+
+- 2026-12-29 — Stage 9 — built on stage-9 with LanceDB and Voyage AI (605 tests pass; code review and requirements check done, fixes applied); no live Voyage or Claude call made — Keane adds VOYAGE_API_KEY, rebuilds, re-indexes and does the [Review].
