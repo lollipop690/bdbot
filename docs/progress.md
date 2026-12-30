@@ -15,7 +15,7 @@ The coding agent updates this file at the end of every session. Keane ticks `[Yo
 | 6 Agents (Claude) | Done | 2026-12-21 | Live review passed (GetGo Technologies); merged into main and pushed. Open: TR-02 wording (Garena email question dropped 2026-12-27) |
 | 7 Files | Done | 2026-12-21 | Review passed; merged into main and pushed |
 | 8 Sending, tracking and follow-ups | Done | 2026-12-27 | Live test passed (real reply arrived in Telegram); merged into main and pushed |
-| 9 Knowledge base | Waiting for review | 2026-12-30 | On branch stage-9 (not merged, not pushed). Voyage key set, club profile indexed (6 chunks). Keane: start the bot, then the [Review] |
+| 9 Knowledge base | Waiting for review | 2026-12-30 | On branch stage-9 (not merged, not pushed). Voyage key set, club profile indexed, one live search works, bot running. Left: Keane's [Review] of club facts in a brief and email, and the club search log lines |
 | 10 End-to-end test | Not started | | |
 | 11 Raspberry Pi | Not started | | |
 | 12 NTU Outlook (optional) | Not started | | Only if NTU approves |
@@ -207,3 +207,4 @@ Status values: Not started, In progress, Waiting for review, Waiting for Keane, 
 
 - 2026-12-29 — Stage 9 — built on stage-9 with LanceDB and Voyage AI (605 tests pass; code review and requirements check done, fixes applied); no live Voyage or Claude call made — Keane adds VOYAGE_API_KEY, rebuilds, re-indexes and does the [Review].
 - 2026-12-30 — Stage 9 — Keane added the Voyage key; image built, club_materials/ indexed live (6 chunks from 1 file) — Keane starts the bot and does the [Review] (paid Claude calls).
+- 2026-12-30 — Stage 9 — live club search checked, bot running with the key; checkpoint saved — Keane does the [Review] later: club facts and their files, a missing fact stays a [placeholder], logs show "club search".
