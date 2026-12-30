@@ -1,6 +1,11 @@
 # Personal chat context for Claude sessions: local only
 project.json
 
+# Coding agent setup: local only. The leading / keeps runtime/CLAUDE.md and
+# runtime/.claude/ (the bot's own agents) in git
+/CLAUDE.md
+/.claude/
+
 # Secrets: never in git (NFR-SEC-01)
 .env
 .env.*
