@@ -237,12 +237,12 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 
 ## Stage 9: Knowledge base (when materials are ready)
 
-- [ ] [You] Put club files in `club_materials/` (portfolio descriptions first).
-- [ ] [You] Choose embeddings (Voyage AI or local). If Voyage, create the key and add it to `.env`.
-- [ ] [Agent] Set up Chroma or LanceDB in `storage/vector.py`.
-- [ ] [Agent] Write a re-index script and `search_club_knowledge(query, portfolio?)`.
-- [ ] [Agent] Load portfolio descriptions from the knowledge base; keep [placeholders] when it is empty (FR-KB-01 to 04).
-- [ ] [Agent] Record the source file for each club fact in drafts (FR-KB-02).
+- [x] [You] Put club files in `club_materials/` (portfolio descriptions first).
+- [x] [You] Choose embeddings (Voyage AI or local). If Voyage, create the key and add it to `.env`.
+- [x] [Agent] Set up Chroma or LanceDB in `storage/vector.py`.
+- [x] [Agent] Write a re-index script and `search_club_knowledge(query, portfolio?)`.
+- [x] [Agent] Load portfolio descriptions from the knowledge base; keep [placeholders] when it is empty (FR-KB-01 to 04).
+- [x] [Agent] Record the source file for each club fact in drafts (FR-KB-02).
 - [ ] [Review] Check that drafts use correct club facts.
 
 **Done when:** drafts quote club facts with their source file, and the bot still works with an empty folder.
