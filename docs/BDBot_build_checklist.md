@@ -243,7 +243,7 @@ Replace the sample outputs one agent at a time. The production agent skills in `
 - [x] [Agent] Write a re-index script and `search_club_knowledge(query, portfolio?)`.
 - [x] [Agent] Load portfolio descriptions from the knowledge base; keep [placeholders] when it is empty (FR-KB-01 to 04).
 - [x] [Agent] Record the source file for each club fact in drafts (FR-KB-02).
-- [ ] [Review] Check that drafts use correct club facts.
+- [x] [Review] Check that drafts use correct club facts.
 
 **Done when:** drafts quote club facts with their source file, and the bot still works with an empty folder.
 
